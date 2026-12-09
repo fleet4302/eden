@@ -1,4 +1,5 @@
 import type { PaddedEdit } from '../world/edits';
+import type { ColumnProps } from '../world/props';
 import type { PlaceholderSites } from '../world/structures/sites';
 
 /** Messages between the main thread and terrain workers. All big arrays are transferred. */
@@ -29,7 +30,20 @@ export interface SitesRequest {
   seed: number;
 }
 
-export type WorkerRequest = ColumnRequest | ProbeRequest | SitesRequest;
+/** Coarse heights of one far-view tile (distant silhouettes). */
+export interface FarRequest {
+  type: 'far';
+  id: number;
+  seed: number;
+  /** Tile index; the tile spans [tx·size, (tx+1)·size]. */
+  tx: number;
+  tz: number;
+  size: number;
+  /** Samples per side (heights at the tile corners included). */
+  n: number;
+}
+
+export type WorkerRequest = ColumnRequest | ProbeRequest | SitesRequest | FarRequest;
 
 export interface ChunkMeshData {
   cy: number;
@@ -61,6 +75,8 @@ export interface ColumnResponse {
   shore?: Float32Array;
   /** Inland water surface; present on full-column jobs that have any. */
   water?: WaterMeshData;
+  /** Plants, rocks and grass; present on full-column jobs. */
+  props?: ColumnProps;
   /** Worker-side time for the whole column job (ms). */
   ms: number;
 }
@@ -79,4 +95,14 @@ export interface SitesResponse {
   sites: PlaceholderSites;
 }
 
-export type WorkerResponse = ColumnResponse | ProbeResponse | SitesResponse;
+export interface FarResponse {
+  type: 'far';
+  id: number;
+  tx: number;
+  tz: number;
+  /** n·n heights, index = i + n·j. */
+  heights: Float32Array;
+  maxHeight: number;
+}
+
+export type WorkerResponse = ColumnResponse | ProbeResponse | SitesResponse | FarResponse;

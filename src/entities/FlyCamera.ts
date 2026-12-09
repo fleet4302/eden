@@ -49,8 +49,9 @@ export class FlyCamera {
     }
     this.apply();
 
-    const f = input.axis('moveBack', 'moveForward');
-    const r = input.axis('moveLeft', 'moveRight');
+    // Keys or the touch stick.
+    const f = input.moveForward();
+    const r = input.moveRight();
     const u = input.axis('descend', 'jump');
     if (f === 0 && r === 0 && u === 0) return;
     const sy = Math.sin(this.yaw);

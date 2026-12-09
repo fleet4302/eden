@@ -1,5 +1,5 @@
 import { hash32 } from '../core/hash';
-import { TerrainMat, type TerrainMatId } from '../data/terrain';
+import { Biome, TerrainMat, type BiomeId, type TerrainMatId } from '../data/terrain';
 import { BEACH_SPLINE, CLIFF_SPLINE, GEN, MOUNTAIN_SPLINE, SNOW_LINE, STEEP_SLOPE } from './biomes';
 import { CHUNK_SIZE, PAD_LO, SAMPLES } from './coords';
 import { Simplex, smoothstep, spline } from './noise';
@@ -25,11 +25,15 @@ export interface Climate {
   /** 0..1 how cliff-like the nearby coast is. */
   cliffiness: number;
   height: number;
+  /** Blight field, -1..1; high values are dead land. */
+  blight: number;
   /** Inland water surface height (river or lake), or NO_WATER. */
   water: number;
   /** Flow velocity of that water (m/s). */
   flowX: number;
   flowZ: number;
+  /** That water never runs dry (a river, or a lake a stream runs through). */
+  waterEndless: boolean;
 }
 
 function blankClimate(): Climate {
@@ -41,9 +45,11 @@ function blankClimate(): Climate {
     humidity: 0,
     cliffiness: 0,
     height: 0,
+    blight: 0,
     water: NO_WATER,
     flowX: 0,
     flowZ: 0,
+    waterEndless: false,
   };
 }
 
@@ -60,10 +66,14 @@ export interface ColumnData {
   humidity: Float32Array;
   /** Noise in -1..1 that breaks up material borders so they follow a natural line. */
   border: Float32Array;
+  /** Biome id per sample (data/terrain.ts Biome). */
+  biome: Uint8Array;
   /** Inland water surface height per sample (NO_WATER where dry), and its flow (m/s). */
   water: Float32Array;
   flowX: Float32Array;
   flowZ: Float32Array;
+  /** 1 where the inland water never runs dry. */
+  endless: Uint8Array;
   /** True when any sample of the column has inland water. */
   hasWater: boolean;
   hMin: number;
@@ -90,6 +100,7 @@ const FIELD2 = {
   openSea: 14,
   islands: 15,
   border: 16,
+  blight: 17,
 } as const;
 
 /**
@@ -113,11 +124,18 @@ export class WorldGen {
   private readonly nOpenSea: Simplex;
   private readonly nIslands: Simplex;
   private readonly nBorder: Simplex;
+  private readonly nBlight: Simplex;
   private readonly heightScratch = new Float32Array(HN * HN);
   private readonly climate = blankClimate();
   /** Separate scratch for the river system's own ground lookups. */
   private readonly riverClimate = blankClimate();
-  private readonly riverSample: RiverSample = { delta: 0, water: NO_WATER, flowX: 0, flowZ: 0 };
+  private readonly riverSample: RiverSample = {
+    delta: 0,
+    water: NO_WATER,
+    flowX: 0,
+    flowZ: 0,
+    endless: false,
+  };
   readonly rivers: RiverNet;
 
   constructor(readonly seed: number) {
@@ -138,6 +156,7 @@ export class WorldGen {
     this.nOpenSea = s(FIELD2.openSea);
     this.nIslands = s(FIELD2.islands);
     this.nBorder = s(FIELD2.border);
+    this.nBlight = s(FIELD2.blight);
     this.rivers = new RiverNet(seed, (x, z) => this.baseClimate(x, z, this.riverClimate).height);
   }
 
@@ -148,12 +167,12 @@ export class WorldGen {
     const wz = z + w.strength * this.nWarpZ.fbm2(x / w.wavelength, z / w.wavelength, 2);
     const c = GEN.continent;
     const n = this.nContinent.fbm2(wx / c.wavelength, wz / c.wavelength, c.octaves);
-    const o = GEN.openSea;
-    const open = smoothstep(0.1, 0.75, this.nOpenSea.noise2(x / o.wavelength, z / o.wavelength));
-    const band = Math.sqrt(n * n + c.round * c.round) - (c.channel + c.round + o.extra * open);
+    const m = GEN.mainland;
+    const big = smoothstep(m.lo, m.hi, this.nOpenSea.noise2(x / m.wavelength, z / m.wavelength));
     const isl = GEN.islands;
     const v =
-      band * c.gain + isl.amount * this.nIslands.fbm2(x / isl.wavelength, z / isl.wavelength, 3);
+      (n - c.threshold + m.boost * big) * c.gain * (1 + m.gain * big) +
+      isl.amount * this.nIslands.fbm2(x / isl.wavelength, z / isl.wavelength, 3);
     return Math.max(-1, Math.min(1, v));
   }
 
@@ -176,6 +195,7 @@ export class WorldGen {
     out.water = r.water;
     out.flowX = r.flowX;
     out.flowZ = r.flowZ;
+    out.waterEndless = r.endless;
     return out;
   }
 
@@ -229,6 +249,7 @@ export class WorldGen {
       3,
     );
     out.humidity = this.nHumid.fbm2(x / GEN.humidity.wavelength, z / GEN.humidity.wavelength, 3);
+    out.blight = this.nBlight.fbm2(x / GEN.blight.wavelength, z / GEN.blight.wavelength, 2);
     out.height = Math.max(GEN.floor, h);
     return out;
   }
@@ -282,6 +303,27 @@ export class WorldGen {
     );
   }
 
+  /**
+   * Which biome a point is (M5). Temperature and humidity vary over a few kilometres, so a
+   * small island is usually one biome and a large one has several.
+   */
+  static biome(temp: number, humid: number, height: number, blight: number): BiomeId {
+    if (height > SNOW_LINE - 14) return Biome.Alpine;
+    if (blight > GEN.blight.threshold) return Biome.Blight;
+    if (height > 46) return Biome.PineHighland;
+    if (humid < -0.16 && temp > 0.02) return Biome.Desert;
+    if (temp > 0.1 && humid > 0.15 && height < 4) return Biome.Marsh;
+    if (humid > 0.1) return Biome.AncientForest;
+    if (humid < -0.08) return Biome.Moor;
+    return Biome.Grassland;
+  }
+
+  /** Biome at any point (probes, tests, the debug panel). */
+  biomeAt(x: number, z: number): BiomeId {
+    const c = this.sampleClimate(x, z);
+    return WorldGen.biome(c.temperature, c.humidity, c.height, c.blight);
+  }
+
   /** Compute the 2D fields for a chunk column once; reused by every chunk in that column. */
   sampleColumn(cx: number, cz: number): ColumnData {
     const x0 = cx * CHUNK_SIZE - PAD_LO;
@@ -296,9 +338,11 @@ export class WorldGen {
       temperature: new Float32Array(N2),
       humidity: new Float32Array(N2),
       border: new Float32Array(N2),
+      biome: new Uint8Array(N2),
       water: new Float32Array(N2),
       flowX: new Float32Array(N2),
       flowZ: new Float32Array(N2),
+      endless: new Uint8Array(N2),
       hasWater: false,
       hMin: Infinity,
       hMax: -Infinity,
@@ -314,9 +358,11 @@ export class WorldGen {
           col.continentalness[k] = cl.continentalness;
           col.temperature[k] = cl.temperature;
           col.humidity[k] = cl.humidity;
+          col.biome[k] = WorldGen.biome(cl.temperature, cl.humidity, cl.height, cl.blight);
           col.water[k] = cl.water;
           col.flowX[k] = cl.flowX;
           col.flowZ[k] = cl.flowZ;
+          col.endless[k] = cl.waterEndless ? 1 : 0;
           if (cl.water !== NO_WATER) col.hasWater = true;
           const bx = x0 + i - 1;
           const bz = z0 + j - 1;
@@ -413,7 +459,12 @@ export class WorldGen {
     const marsh = temp > 0.1 && humid > 0.15 && h < 2.6;
     if (depth > 1.2) return marsh ? TerrainMat.Mud : TerrainMat.Dirt;
     if (marsh) return TerrainMat.Mud;
+    const biome = col.biome[c]!;
+    if (biome === Biome.Desert) return TerrainMat.DesertSand;
     if (h < 3.4 && cont < 0.06) return TerrainMat.Sand;
+    if (biome === Biome.Blight) return TerrainMat.Ash;
+    if (biome === Biome.AncientForest) return TerrainMat.ForestFloor;
+    if (biome === Biome.PineHighland) return TerrainMat.PineFloor;
     if (humid < -0.08 && h < 70) return TerrainMat.MoorGrass;
     return TerrainMat.Grass;
   }

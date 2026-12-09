@@ -57,6 +57,9 @@ export class TimeOfDay {
     u.uFogDensity.value =
       (fog99(u.uFogPower.value) / Math.min(s.fogCutoff, viewDistance)) * this.fogScale;
 
+    // Far land shows as silhouettes on clear days and all but vanishes in the night murk.
+    u.uFarHaze.value.x = 0.1 + 0.65 * Math.min(1, Math.max(0, (s.fogCutoff - 120) / 300));
+
     const k = this.sky.uniforms;
     set(k.uZenith.value, s.zenith);
     set(k.uCloud.value, s.cloud);

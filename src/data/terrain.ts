@@ -14,6 +14,10 @@ export const TerrainMat = {
   OreCopper: 9,
   OreIron: 10,
   OreBlackIron: 11,
+  DesertSand: 12,
+  ForestFloor: 13,
+  PineFloor: 14,
+  Ash: 15,
 } as const;
 export type TerrainMatId = (typeof TerrainMat)[keyof typeof TerrainMat];
 
@@ -32,6 +36,10 @@ export const TERRAIN_COLORS: readonly string[] = [
   T.coastalRock,
   T.coastalRock,
   T.basalt,
+  T.desertSand,
+  T.forestFloor,
+  T.pineFloor,
+  T.ash,
 ];
 
 /** Per-face lightness jitter (02 §3: ±3.5%). */
@@ -58,4 +66,31 @@ export const TERRAIN_NAMES: readonly string[] = [
   'Copper ore',
   'Iron ore',
   'Black iron ore',
+  'Desert sand',
+  'Forest soil',
+  'Pine soil',
+  'Ash',
+];
+
+/** Biomes (M5). Stored per column sample as Uint8. */
+export const Biome = {
+  Grassland: 0,
+  Moor: 1,
+  Marsh: 2,
+  AncientForest: 3,
+  Desert: 4,
+  PineHighland: 5,
+  Blight: 6,
+  Alpine: 7,
+} as const;
+export type BiomeId = (typeof Biome)[keyof typeof Biome];
+export const BIOME_NAMES: readonly string[] = [
+  'Grassland',
+  'Moor',
+  'Marsh',
+  'Ancient forest',
+  'Desert',
+  'Pine highland',
+  'Blighted land',
+  'Alpine',
 ];

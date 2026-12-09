@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vite",
     "phone": "vite --host",
+    "play": "npm run build && vite preview --host --open",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
@@ -24,6 +25,7 @@
     "playtest": "node scripts/playtest.mjs"
   },
   "dependencies": {
+    "@dimforge/rapier3d-compat": "0.21.0",
     "@fontsource/alegreya": "5.3.1",
     "@fontsource/barlow-condensed": "5.3.1",
     "postprocessing": "6.39.6",

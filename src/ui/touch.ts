@@ -30,6 +30,7 @@ export class TouchControls {
   private lookX = 0;
   private lookY = 0;
   private sprint = false;
+  private lastJump = -1e9;
 
   constructor(private readonly input: InputState) {
     input.touchLook = true;
@@ -88,9 +89,18 @@ export class TouchControls {
     b.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       e.preventDefault();
-      b.setPointerCapture(e.pointerId);
+      try {
+        b.setPointerCapture(e.pointerId);
+      } catch {
+        // the pointer is already gone (very quick tap): nothing to capture
+      }
       b.classList.add('eden-tb-on');
       this.input.press(code);
+      if (code === 'TouchJump') {
+        // Timed from the touch events themselves, so it works at any frame rate.
+        if (e.timeStamp - this.lastJump < 450) this.input.jumpDoubleTap = true;
+        this.lastJump = this.input.jumpDoubleTap ? -1e9 : e.timeStamp;
+      }
     });
     b.addEventListener('pointerup', release);
     b.addEventListener('pointercancel', release);

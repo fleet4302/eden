@@ -3,7 +3,7 @@ import { WorldGen, type ColumnData } from './density';
 import type { BaseWorld } from './edits';
 
 /** Columns kept in memory; a brush touches at most four at once. */
-const CACHE = 12;
+const CACHE = 24;
 
 /**
  * Reads the generated world sample by sample on the main thread (the brush needs to know what
@@ -56,6 +56,39 @@ export class GeneratedWorld implements BaseWorld {
     out.level = Math.max(SEA_LEVEL, c.water);
     out.flowX = c.flowX;
     out.flowZ = c.flowZ;
+  }
+
+  /** Biome id at a point (data/terrain.ts Biome). */
+  biomeAt(x: number, z: number): number {
+    return this.gen.biomeAt(x, z);
+  }
+
+  /** Generated current (m/s) at a whole-metre point; zero outside rivers. Cheap (cached). */
+  flowAt(x: number, z: number, out: { flowX: number; flowZ: number }): void {
+    const cx = Math.floor(x / CHUNK_SIZE);
+    const cz = Math.floor(z / CHUNK_SIZE);
+    const col = this.column(cx, cz);
+    const c = x - cx * CHUNK_SIZE + PAD_LO + (z - cz * CHUNK_SIZE + PAD_LO) * SAMPLES;
+    out.flowX = col.flowX[c]!;
+    out.flowZ = col.flowZ[c]!;
+  }
+
+  /** Generated river or lake surface at a whole-metre point, or -Infinity where there is none. */
+  waterLevel(x: number, z: number): number {
+    const cx = Math.floor(x / CHUNK_SIZE);
+    const cz = Math.floor(z / CHUNK_SIZE);
+    const col = this.column(cx, cz);
+    const w = col.water[x - cx * CHUNK_SIZE + PAD_LO + (z - cz * CHUNK_SIZE + PAD_LO) * SAMPLES]!;
+    return w > SEA_LEVEL ? w : -Infinity;
+  }
+
+  /** Is the generated inland water at a whole-metre point a flowing river (endless)? */
+  waterEndless(x: number, z: number): boolean {
+    const cx = Math.floor(x / CHUNK_SIZE);
+    const cz = Math.floor(z / CHUNK_SIZE);
+    const col = this.column(cx, cz);
+    const c = x - cx * CHUNK_SIZE + PAD_LO + (z - cz * CHUNK_SIZE + PAD_LO) * SAMPLES;
+    return col.endless[c] === 1;
   }
 
   material(x: number, y: number, z: number): number {

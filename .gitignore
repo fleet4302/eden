@@ -5,3 +5,4 @@ reference/
 taste/**/source.*
 .DS_Store
 test-results/
+Claude outputs/

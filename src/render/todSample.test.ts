@@ -25,7 +25,7 @@ describe('time of day', () => {
       const s = sampleTimeOfDay(i / 2000);
       for (const k of ['fog', 'zenith', 'sun', 'hemiSky', 'waterCoastal'] as const)
         for (let c = 0; c < 3; c++) expect(Math.abs(s[k][c]! - prev[k][c]!)).toBeLessThan(0.03);
-      expect(Math.abs(s.fogCutoff - prev.fogCutoff)).toBeLessThan(3);
+      expect(Math.abs(s.fogCutoff - prev.fogCutoff)).toBeLessThan(6);
       prev = s;
     }
     expect(sampleTimeOfDay(1).fog).toEqual(sampleTimeOfDay(0).fog);

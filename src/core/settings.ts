@@ -15,11 +15,11 @@ export interface Settings {
 export type Quality = 'high' | 'medium' | 'low';
 export const QUALITIES: readonly Quality[] = ['high', 'medium', 'low'];
 
-export const SETTINGS_VERSION = 1;
+export const SETTINGS_VERSION = 2;
 export const SETTINGS_KEY = 'eden:settings';
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
-  renderDistance: 8,
+  renderDistance: 14,
   fov: 70,
   mouseSensitivity: 1,
   invertY: false,
@@ -36,7 +36,10 @@ interface Stored {
 
 type Migration = (data: Record<string, unknown>) => Record<string, unknown>;
 /** migrations[n] upgrades version n → n+1. */
-const migrations: Record<number, Migration> = {};
+const migrations: Record<number, Migration> = {
+  // v2 (2026-12-09): longer clear-day view. Anyone still on the old default moves to the new one.
+  1: (d) => (d.renderDistance === 8 ? { ...d, renderDistance: 14 } : d),
+};
 
 export type KV = Pick<Storage, 'getItem' | 'setItem'>;
 

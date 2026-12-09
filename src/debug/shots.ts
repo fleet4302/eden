@@ -3,8 +3,12 @@ import type { FlyCamera } from '../entities/FlyCamera';
 import type { Player } from '../entities/Player';
 import type { Terraform } from '../gameplay/Terraform';
 import type { TerrainCollider } from '../physics/collider';
+import type { BodyKind, LooseBody, PhysicsWorld } from '../physics/PhysicsWorld';
 import type { ChunkManager } from '../world/ChunkManager';
 import type { EditStore } from '../world/edits';
+import type { WaterSim } from '../world/waterSim';
+import type { WaterView } from '../render/waterView';
+import type { PropManager } from '../render/props';
 import type { PlaceholderSites } from '../world/structures/sites';
 
 /**
@@ -146,6 +150,11 @@ export interface EdenHook {
     chunks: ChunkManager;
     collider: TerrainCollider;
     fly: FlyCamera;
+    water: WaterSim;
+    physics: PhysicsWorld;
+    props: PropManager;
+    dropObject: (kind: BodyKind) => LooseBody;
+    waterView: WaterView;
     densityAt: (x: number, y: number, z: number) => number;
     waterAt: (x: number, z: number) => { level: number; flowX: number; flowZ: number };
     save: () => Promise<void>;

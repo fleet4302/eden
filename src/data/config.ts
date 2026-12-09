@@ -9,8 +9,8 @@ export const CONFIG = {
   /** Default world seed when no ?seed= is given. */
   defaultSeed: 1337,
   /**
-   * Bump whenever world generation changes shape (M4: rivers and lakes), so saves made on an
+   * Bump whenever world generation changes shape (M4: rivers and lakes, then islands), so saves made on an
    * older world are ignored instead of being applied to terrain that no longer matches.
    */
-  worldVersion: 2,
+  worldVersion: 5,
 } as const;

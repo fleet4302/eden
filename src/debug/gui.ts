@@ -32,6 +32,8 @@ export interface DebugContext {
   gotoLighthouse: () => void;
   /** Delete this seed's save and reload. */
   wipeSave: () => void;
+  dropLog: () => void;
+  dropCrate: () => void;
   saveNow: () => void;
 }
 
@@ -124,6 +126,8 @@ export async function createDebugTools(ctx: DebugContext): Promise<DebugTools> {
   world.add(model, 'tpX').name('teleport x');
   world.add(model, 'tpZ').name('teleport z');
   world.add({ go: () => ctx.teleport(model.tpX, model.tpZ) }, 'go').name('teleport');
+  world.add({ f: ctx.dropLog }, 'f').name('drop a log (G)');
+  world.add({ f: ctx.dropCrate }, 'f').name('drop a crate (H)');
   world.add({ f: ctx.saveNow }, 'f').name('save now');
   world.add({ f: ctx.wipeSave }, 'f').name('wipe save + reload');
 

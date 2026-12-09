@@ -2,6 +2,7 @@ import './ui/styles.css';
 import { CapsuleGeometry, Color, Group, Mesh, Vector3, type ShaderMaterial } from 'three';
 import { CONFIG } from './data/config';
 import { PLAYER } from './data/player';
+import { BIOME_NAMES, Biome } from './data/terrain';
 import { PALETTE } from './data/palette';
 import { events } from './core/events';
 import { Input } from './core/input';
@@ -17,6 +18,8 @@ import { FlyCamera } from './entities/FlyCamera';
 import { Player, type MoveIntent } from './entities/Player';
 import { Terraform } from './gameplay/Terraform';
 import { TerrainCollider } from './physics/collider';
+import { PhysicsWorld, type BodyKind } from './physics/PhysicsWorld';
+import { LooseObjects } from './entities/LooseObjects';
 import { EDEN_LOOK, createLitMaterial, edenUniforms } from './render/edenLit';
 import { PointLightPool, SunShadow } from './render/lighting';
 import { Pipeline } from './render/post';
@@ -25,7 +28,10 @@ import { ShoreMap } from './render/shoreMap';
 import { Sky } from './render/sky';
 import { createTerrainMaterial } from './render/terrainMaterial';
 import { TimeOfDay } from './render/TimeOfDay';
+import { Ambient, ambientMix } from './render/ambient';
+import { PropManager, type PropQuality } from './render/props';
 import { Water } from './render/water';
+import { WaterView } from './render/waterView';
 import { defaultBackend } from './save/backend';
 import { SaveManager } from './save/SaveManager';
 import { Hud } from './ui/hud';
@@ -33,9 +39,11 @@ import { applyThemeVars } from './ui/theme';
 import { TouchControls, isTouchDevice } from './ui/touch';
 import { WorkerPool } from './workers/pool';
 import { ChunkManager } from './world/ChunkManager';
+import { FarTerrain } from './world/FarTerrain';
 import { GeneratedWorld } from './world/baseWorld';
 import { CHUNK_SIZE, SEA_LEVEL } from './world/coords';
 import { EditStore } from './world/edits';
+import { WaterSim } from './world/waterSim';
 import { buildLanternPost, buildLighthouse, painted } from './world/structures/placeholders';
 
 const hook: EdenHook = { ready: false, frame: 0, shot: null, error: null };
@@ -44,11 +52,55 @@ window.__EDEN__ = hook;
 /** What each graphics quality level turns on (user decision, M2). */
 const QUALITY: Record<
   Quality,
-  { shadow: number; bloom: boolean; water: number; msaa: number; dprCap: number }
+  {
+    shadow: number;
+    bloom: boolean;
+    water: number;
+    msaa: number;
+    dprCap: number;
+    /** Largest render distance (chunks) this level draws. */
+    maxDistance: number;
+    /** Distant silhouettes on or off. */
+    far: boolean;
+    /** Milliseconds per simulation step that moving water may use. */
+    waterMs: number;
+    /** How much of the plants and grass is drawn, and how far out grass shows. */
+    plants: PropQuality;
+  }
 > = {
-  high: { shadow: 2048, bloom: true, water: 192, msaa: 4, dprCap: 3 },
-  medium: { shadow: 1024, bloom: true, water: 128, msaa: 2, dprCap: 1.5 },
-  low: { shadow: 0, bloom: false, water: 64, msaa: 0, dprCap: 1 },
+  high: {
+    shadow: 2048,
+    bloom: true,
+    water: 192,
+    msaa: 4,
+    dprCap: 3,
+    maxDistance: 16,
+    far: true,
+    waterMs: 1.6,
+    plants: { props: 1, grass: 1, grassRange: 90 },
+  },
+  medium: {
+    shadow: 1024,
+    bloom: true,
+    water: 128,
+    msaa: 2,
+    dprCap: 1.5,
+    maxDistance: 11,
+    far: true,
+    waterMs: 1.2,
+    plants: { props: 0.8, grass: 0.5, grassRange: 60 },
+  },
+  low: {
+    shadow: 0,
+    bloom: false,
+    water: 64,
+    msaa: 0,
+    dprCap: 1,
+    maxDistance: 7,
+    far: true,
+    waterMs: 0.7,
+    plants: { props: 0.55, grass: 0, grassRange: 0 },
+  },
 };
 
 async function boot(): Promise<void> {
@@ -73,7 +125,6 @@ async function boot(): Promise<void> {
   const settings = new SettingsStore();
   if (touchMode && firstRun) {
     settings.set('quality', 'low');
-    settings.set('renderDistance', 6);
   }
   const quality = (): Quality => (shot ? 'high' : settings.get().quality);
   const renderer = new Renderer({
@@ -83,7 +134,9 @@ async function boot(): Promise<void> {
     deterministic: shot !== null,
   });
   const { scene, camera } = renderer;
-  const viewDistance = () => (settings.get().renderDistance - 0.5) * CHUNK_SIZE;
+  /** Chunks drawn each way: the player's setting, capped by what the quality level allows. */
+  const radius = () => Math.min(settings.get().renderDistance, QUALITY[quality()].maxDistance);
+  const viewDistance = () => (radius() - 0.5) * CHUNK_SIZE;
 
   // --- World -------------------------------------------------------------------------
   const pool = new WorkerPool();
@@ -97,15 +150,27 @@ async function boot(): Promise<void> {
   // Shots and the fly test always show the untouched generated world, with no player or saves.
   const playing = !shot && params.fly === null;
   const edits = new EditStore();
+  /** Insects, fireflies, falling leaves, ash and birds (M5). */
+  const ambient = new Ambient();
+  scene.add(ambient.group);
+  /** Trees, rocks, bushes and grass (M5). */
+  const props = new PropManager((x, y, z) => {
+    // Any stored sample at or just above the roots means the ground there was changed.
+    const a = edits.get(x, y, z);
+    const b = edits.get(x, y + 1, z);
+    return a === a || b === b;
+  });
+  scene.add(props.group);
   const chunks = new ChunkManager(
     scene,
     pool,
     terrainMaterial,
     params.seed,
-    settings.get().renderDistance,
+    radius(),
     (cx, cz, h) => shore.writeColumn(cx, cz, h),
     edits,
     { parent: inlandWater, material: inlandMaterial },
+    props,
   );
 
   // --- Atmosphere --------------------------------------------------------------------
@@ -113,7 +178,8 @@ async function boot(): Promise<void> {
   const sun = new SunShadow(scene);
   const lights = new PointLightPool();
   const tod = new TimeOfDay(sky, water);
-  scene.add(sky.mesh, water.mesh, inlandWater);
+  const far = new FarTerrain(pool, params.seed);
+  scene.add(sky.mesh, water.mesh, inlandWater, far.group);
   if (params.time !== null) {
     tod.setTime(params.time);
     tod.paused = true;
@@ -136,12 +202,21 @@ async function boot(): Promise<void> {
     renderer.gl,
     scene,
     camera,
-    [sky.mesh, water.mesh, inlandWater, lighthouse.beam.mesh, borders.lines],
+    [
+      sky.mesh,
+      water.mesh,
+      inlandWater,
+      far.group,
+      ambient.group,
+      lighthouse.beam.mesh,
+      borders.lines,
+    ],
     QUALITY[quality()].msaa,
   );
   const applyQuality = () => {
     const q = QUALITY[quality()];
     sun.setSize(q.shadow);
+    props.setQuality(q.plants);
     pipeline.setBloom(q.bloom);
     pipeline.setMultisampling(q.msaa);
     water.setDetail(q.water);
@@ -166,26 +241,89 @@ async function boot(): Promise<void> {
   // --- Player, terraforming, saves (M3) ------------------------------------------------
   const collider = new TerrainCollider(chunks);
   const player = new Player();
+  player.obstacles = (feet, radius) => props.collide(feet, radius);
   const generated = new GeneratedWorld(params.seed);
-  const terraform = new Terraform(edits, generated, collider, player, (k) => chunks.remesh(k));
   /** Current density (edits over generator) at a whole-metre sample: negative = solid. */
   const densityAt = (x: number, y: number, z: number): number => {
     const e = edits.get(x, y, z);
     return e === e ? e : generated.density(x, y, z);
   };
-  const saves = new SaveManager(defaultBackend(), params.seed, edits, () => ({
-    v: 1,
-    player: {
-      x: player.pos.x,
-      y: player.pos.y,
-      z: player.pos.z,
-      yaw: player.yaw,
-      pitch: player.pitch,
+  // Cell water (M4.2): sits on top of the generated rivers, lakes and sea.
+  const waterSim = new WaterSim({
+    open: (x, y, z) => densityAt(x, y, z) >= 0,
+    natural: (x, y, z) => generated.density(x, y, z) >= 0,
+    level: (x, z) => generated.waterLevel(x, z),
+    endless: (x, z) => generated.waterEndless(x, z),
+  });
+  const waterView = new WaterView(
+    waterSim,
+    inlandWater,
+    inlandMaterial,
+    (cx, cz, hidden) => chunks.setStaticWaterHidden(cx, cz, hidden),
+    (x, z) => generated.waterLevel(x, z),
+  );
+  const terraform = new Terraform(
+    edits,
+    generated,
+    collider,
+    player,
+    (k) => chunks.remesh(k),
+    // Water near a change in the ground wakes up and finds its new level.
+    (x, y, z, r) => {
+      props.groundChanged(x, z, r + 2);
+      waterSim.wake(
+        Math.floor(x - r - 2),
+        Math.floor(y - r - 2),
+        Math.floor(z - r - 2),
+        Math.ceil(x + r + 2),
+        Math.ceil(y + r + 2),
+        Math.ceil(z + r + 2),
+      );
     },
-    stock: [...terraform.stock],
-    selected: terraform.selected,
-    time: tod.t,
-  }));
+  );
+
+  const saves = new SaveManager(
+    defaultBackend(),
+    params.seed,
+    edits,
+    () => ({
+      v: 1,
+      player: {
+        x: player.pos.x,
+        y: player.pos.y,
+        z: player.pos.z,
+        yaw: player.yaw,
+        pitch: player.pitch,
+      },
+      stock: [...terraform.stock],
+      selected: terraform.selected,
+      time: tod.t,
+      bodies: physics.save(),
+    }),
+    waterSim,
+  );
+  // Loose objects (M4.3): Rapier bodies that rest on the terrain and float in the water.
+  const flowProbe = { flowX: 0, flowZ: 0 };
+  const physics = await PhysicsWorld.create(chunks, (x, y, z, out) => {
+    out.level = waterSim.surfaceAt(x, y - 1, z);
+    generated.flowAt(Math.round(x), Math.round(z), flowProbe);
+    out.flowX = flowProbe.flowX;
+    out.flowZ = flowProbe.flowZ;
+  });
+  const loose = new LooseObjects(physics);
+  scene.add(loose.group);
+  /** Drop a log or crate a couple of metres in front of the view (debug). */
+  const dropObject = (kind: BodyKind) => {
+    const p = camera.position;
+    const yaw = mode === 'walk' ? player.yaw : fly.yaw;
+    const s = Math.sin(yaw / 2);
+    const c = Math.cos(yaw / 2);
+    const h = Math.SQRT1_2;
+    // A log lies down, across the view direction; a crate just faces the same way.
+    const q: [number, number, number, number] =
+      kind === 'log' ? [s * h, s * h, c * h, c * h] : [0, s, 0, c];
+    return physics.spawn(kind, p.x + viewForward.x * 2.4, p.y + 0.3, p.z + viewForward.z * 2.4, q);
+  };
   /** 'walk' = the player; 'fly' = the free debug camera (V toggles). */
   let mode: 'walk' | 'fly' = playing ? 'walk' : 'fly';
   let thirdPerson = false;
@@ -223,7 +361,8 @@ async function boot(): Promise<void> {
    */
   const findSpawn = async (): Promise<[number, number, number]> => {
     const centres: [number, number][] = [[0, 0]];
-    for (let r = 12; r <= 480; r += 12)
+    // Islands sit in wide seas (user, 2026-12-09), so look out to 3 km.
+    for (let r = 12; r <= 3000; r += r < 480 ? 12 : 30)
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * Math.PI * 2 + r * 0.37;
         centres.push([Math.round(Math.cos(a) * r), Math.round(Math.sin(a) * r)]);
@@ -268,6 +407,8 @@ async function boot(): Promise<void> {
       player.pitch = sp.pitch;
       player.look(0, 0, 1, false);
       terraform.restore(saved.stock, saved.selected);
+      waterSim.wakeStored();
+      if (saved.bodies) physics.load(saved.bodies);
       if (params.time === null) tod.setTime(saved.time);
     } else {
       player.setPose(...(await findSpawn()), 215, -6);
@@ -362,6 +503,12 @@ async function boot(): Promise<void> {
   let hud: Hud | null = null;
   let touch: TouchControls | null = null;
   let simSteps = 0;
+  let ambientClock = 0;
+  let ambientMixNow = ambientMix(Biome.Desert, 1, 0, false);
+  let ambientBirds = 0;
+  let ambientCrows = false;
+  const ambientWater = { level: 0, flowX: 0, flowZ: 0 };
+  const devMode = import.meta.env.DEV || params.debug;
   const waterAt = { level: SEA_LEVEL, flowX: 0, flowZ: 0 };
 
   const fixedUpdate = (dt: number) => {
@@ -375,6 +522,10 @@ async function boot(): Promise<void> {
     intent.sprint = input.isDown('sprint');
     jumpLatch = false;
     generated.water(player.pos.x, player.pos.z, waterAt);
+    // The simulated cells decide where the surface really is (a drained lake, a flooded pit).
+    const surface = waterSim.surfaceAt(player.pos.x, player.pos.y, player.pos.z);
+    if (Math.abs(surface - waterAt.level) > 0.4) waterAt.flowX = waterAt.flowZ = 0;
+    waterAt.level = surface === -Infinity ? -1e9 : surface;
     player.fixedUpdate(
       dt,
       intent,
@@ -392,10 +543,26 @@ async function boot(): Promise<void> {
     );
     saves.update(dt);
   };
+  /** Water runs in every mode, on a strict time budget. */
+  const simulateWater = () => {
+    if (playing) waterSim.tick(QUALITY[quality()].waterMs);
+  };
+  const simulatePhysics = (dt: number) => {
+    if (!playing) return;
+    // Objects stay active around whoever is looking: the player, or the fly camera.
+    const p = mode === 'walk' ? player.pos : camera.position;
+    physics.step(dt, p.x, mode === 'walk' ? p.y : p.y - 400, p.z);
+  };
 
   const frame = (alpha: number, frameDt: number) => {
     const t0 = performance.now();
-    if (input.pressed('flyToggle')) setMode(mode === 'walk' ? 'fly' : 'walk');
+    let toggleFly = input.pressed('flyToggle');
+    // Dev builds on a phone: double-tap Jump to switch between walking and flying.
+    if (input.jumpDoubleTap) {
+      input.jumpDoubleTap = false;
+      if (devMode) toggleFly = true;
+    }
+    if (toggleFly) setMode(mode === 'walk' ? 'fly' : 'walk');
     if (flyTest) flyTest.beforeFrame(frameDt);
     else if (mode === 'fly') {
       fly.update(frameDt, input, settings.get(), input.lookActive);
@@ -412,7 +579,39 @@ async function boot(): Promise<void> {
     }
     if (flyTest) viewForward.copy(fly.forward);
     chunks.update(camera.position, viewForward);
+    far.group.visible = QUALITY[quality()].far;
+    if (far.group.visible) far.update(camera.position, viewDistance());
     borders.update();
+    waterView.update();
+    props.update(camera.position);
+    // Ambient life follows the camera; what lives here is re-read twice a second.
+    ambientClock -= frameDt;
+    if (ambientClock <= 0) {
+      ambientClock = 0.5;
+      const cp = camera.position;
+      const biome = generated.biomeAt(cp.x, cp.z);
+      generated.water(cp.x, cp.z, ambientWater);
+      const daylight = 1 - tod.state.stars;
+      ambientMixNow = ambientMix(biome, daylight, cp.y, ambientWater.level > cp.y - 6);
+      ambientBirds = daylight > 0.3 && biome !== Biome.Desert && biome !== Biome.Alpine ? 1 : 0;
+      ambientCrows =
+        biome === Biome.AncientForest ||
+        biome === Biome.PineHighland ||
+        biome === Biome.Blight ||
+        biome === Biome.Moor;
+    }
+    ambient.update(
+      frameDt,
+      simTime,
+      camera.position,
+      ambientMixNow,
+      ambientBirds,
+      ambientCrows,
+      (renderer.size.height * renderer.size.dpr) / 720,
+    );
+    if (devMode && input.pressed('debugLog')) dropObject('log');
+    if (devMode && input.pressed('debugCrate')) dropObject('crate');
+    loose.update();
     tod.update(frameDt);
     simTime += frameDt;
     renderFrame(frameDt);
@@ -428,16 +627,20 @@ async function boot(): Promise<void> {
   };
 
   const loop = new Loop({
-    update: (dt) => fixedUpdate(dt),
+    update: (dt) => {
+      fixedUpdate(dt);
+      simulateWater();
+      simulatePhysics(dt);
+    },
     render: (alpha, frameDt) => frame(alpha, frameDt),
   });
 
   events.on('settings:changed', () => {
     const s = settings.get();
     renderer.setFov(s.fov);
-    chunks.setRadius(s.renderDistance);
+    chunks.setRadius(radius());
     applyQuality();
-    perf?.setVisible(s.showPerf);
+    perf?.setVisible(touchMode ? (params.perf ?? false) : s.showPerf);
   });
 
   if (shot) {
@@ -447,7 +650,8 @@ async function boot(): Promise<void> {
       const pump = () => {
         chunks.update(camera.position, fly.forward);
         viewForward.copy(fly.forward);
-        if (chunks.isSettled()) resolve();
+        far.update(camera.position, viewDistance());
+        if (chunks.isSettled() && far.settled()) resolve();
         else setTimeout(pump, 8);
       };
       pump();
@@ -461,7 +665,8 @@ async function boot(): Promise<void> {
   input.attach();
   perf = new PerfOverlay(renderer.gl);
   document.body.appendChild(perf.el);
-  perf.setVisible(params.perf ?? settings.get().showPerf);
+  // On phones the panel would sit on the Sprint and View buttons, so it is opt-in there.
+  perf.setVisible(params.perf ?? (touchMode ? false : settings.get().showPerf));
   perf.addRow('clock', () => tod.clock());
   perf.addRow('columns', () => String(chunks.stats().columns));
   perf.addRow('chunks', () => String(chunks.stats().meshes));
@@ -483,6 +688,16 @@ async function boot(): Promise<void> {
           ? 'walk'
           : 'air',
   );
+  perf.addRow('plants / grass', () => {
+    const s = props.stats();
+    return `${s.props} / ${s.grassShown}`;
+  });
+  perf.addRow(
+    'biome',
+    () => BIOME_NAMES[generated.biomeAt(camera.position.x, camera.position.z)] ?? '',
+  );
+  perf.addRow('objects', () => String(physics.bodies.length));
+  perf.addRow('water awake', () => String(waterSim.awakeCount));
   perf.addRow('edits / saves', () => `${edits.size} chunks / ${saves.saves}`);
 
   if (touchMode) {
@@ -508,6 +723,11 @@ async function boot(): Promise<void> {
       chunks,
       collider,
       fly,
+      water: waterSim,
+      waterView,
+      physics,
+      dropObject,
+      props,
       densityAt,
       waterAt: (x: number, z: number) => {
         const w = { level: 0, flowX: 0, flowZ: 0 };
@@ -537,6 +757,8 @@ async function boot(): Promise<void> {
       teleport,
       gotoLighthouse,
       wipeSave,
+      dropLog: () => void dropObject('log'),
+      dropCrate: () => void dropObject('crate'),
       saveNow: () => void saveNow(),
     });
   }
@@ -588,7 +810,13 @@ async function boot(): Promise<void> {
       pool.dispose();
       borders.dispose();
       water.dispose();
+      waterView.dispose();
+      props.dispose();
+      ambient.dispose();
+      loose.dispose();
+      physics.dispose();
       inlandMaterial.dispose();
+      far.dispose();
       sky.dispose();
       sun.dispose();
       shore.dispose();

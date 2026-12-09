@@ -17,6 +17,8 @@ export type Action =
   | 'secondary'
   | 'pause'
   | 'flyToggle'
+  | 'debugLog'
+  | 'debugCrate'
   | 'debugToggle';
 
 /** Binding codes: KeyboardEvent.code, or 'Mouse0'/'Mouse1'/'Mouse2'. */
@@ -39,6 +41,8 @@ export const DEFAULT_BINDINGS: Readonly<Bindings> = {
   secondary: ['Mouse2', 'TouchFill'],
   pause: ['Escape'],
   flyToggle: ['KeyV'],
+  debugLog: ['KeyG'],
+  debugCrate: ['KeyH'],
   debugToggle: ['Backquote'],
 };
 
@@ -58,6 +62,8 @@ export class InputState {
   stickY = 0;
   /** True while touch controls are driving the camera (no pointer lock on phones). */
   touchLook = false;
+  /** Set by the touch controls when Jump is tapped twice quickly; the game clears it. */
+  jumpDoubleTap = false;
 
   constructor(public bindings: Bindings = structuredClone(DEFAULT_BINDINGS)) {}
 

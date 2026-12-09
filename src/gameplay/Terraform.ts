@@ -7,7 +7,7 @@ import type { RayHit, TerrainCollider } from '../physics/collider';
 import type { BaseWorld, EditStore } from '../world/edits';
 
 /** Space the fill brush always leaves around the player's body (metres). */
-const BODY_CLEARANCE = 0.45;
+const BODY_CLEARANCE = 0.85;
 
 /**
  * Digging and filling (M3). Hold primary to carve a 1.5 m sphere where you look, hold secondary
@@ -28,6 +28,8 @@ export class Terraform {
     private readonly player: Player,
     /** Called with the chunk keys whose meshes need rebuilding. */
     private readonly remesh: (keys: Set<string>) => void,
+    /** Called with the centre and radius of every brush stroke that changed the ground. */
+    private readonly edited?: (x: number, y: number, z: number, radius: number) => void,
   ) {}
 
   /** Material ids the player holds at least one unit of. */
@@ -102,7 +104,12 @@ export class Terraform {
         amount,
         material: this.selected,
         budget: this.stock[this.selected]!,
-        keepClear: (x, y, z) => BODY_CLEARANCE - player.distanceTo(x, y, z),
+        // Nothing is placed against the body. The one exception (user, 2026-12-09): while you are
+        // in the air you can fill the ground under your feet, so you can jump and build upward.
+        keepClear: (x, y, z) =>
+          !player.grounded && !player.swimming && y < player.pos.y - 0.1
+            ? -Infinity
+            : BODY_CLEARANCE - player.distanceTo(x, y, z),
       }),
     );
   }
@@ -119,7 +126,10 @@ export class Terraform {
       if (this.stock[this.selected] === 0) this.selected = this.held()[0] ?? 0;
       changed = true;
     }
-    if (res.touched.size > 0) this.remesh(res.touched);
+    if (res.touched.size > 0) {
+      this.remesh(res.touched);
+      if (this.target) this.edited?.(this.target.x, this.target.y, this.target.z, BRUSH.radius);
+    }
     if (changed) events.emit('stock:changed', {});
   }
 }

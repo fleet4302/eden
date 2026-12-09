@@ -221,6 +221,16 @@ body {
   background: var(--ui-crimson);
 }
 
+/* If the perf panel is turned on with touch controls, keep it clear of the buttons. */
+.eden-touch-mode .eden-perf {
+  top: auto !important;
+  right: auto !important;
+  left: 50%;
+  bottom: 6px;
+  transform: translateX(-50%) scale(0.8);
+  transform-origin: bottom center;
+}
+
 /* With touch controls the material list moves up, clear of the move stick. */
 .eden-touch-mode .eden-stock {
   left: 50%;

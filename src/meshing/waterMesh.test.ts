@@ -7,9 +7,11 @@ const gen = new WorldGen(1337);
 
 /** First column in a small search area that has inland water. */
 function wetColumn() {
-  for (let cz = -8; cz <= 8; cz++)
-    for (let cx = -8; cx <= 8; cx++) {
-      const col = gen.sampleColumn(cx, cz);
+  for (let z = -3000; z <= 3000; z += 24)
+    for (let x = -3000; x <= 3000; x += 24) {
+      const c = gen.sampleClimate(x, z);
+      if (c.water === NO_WATER || c.water < 1) continue;
+      const col = gen.sampleColumn(Math.floor(x / 32), Math.floor(z / 32));
       if (col.hasWater) return col;
     }
   throw new Error('no inland water near spawn');

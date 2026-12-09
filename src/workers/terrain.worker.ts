@@ -3,6 +3,7 @@ import { buildChunkMesh, createMeshScratch } from '../meshing/chunkMesh';
 import { buildWaterMesh } from '../meshing/waterMesh';
 import { CHUNK_SIZE, CY_MAX, CY_MIN, PAD_LO, SAMPLES } from '../world/coords';
 import { WorldGen } from '../world/density';
+import { placeProps } from '../world/props';
 import { findPlaceholderSites } from '../world/structures/sites';
 import type { ChunkMeshData, WorkerRequest, WorkerResponse } from './protocol';
 
@@ -30,6 +31,27 @@ ctx.onmessage = (e: MessageEvent<WorkerRequest>) => {
       wet[i] = c.water > c.height ? 1 : 0;
     }
     const res: WorkerResponse = { type: 'probe', id: msg.id, heights, wet };
+    ctx.postMessage(res, [heights.buffer]);
+    return;
+  }
+  if (msg.type === 'far') {
+    const heights = new Float32Array(msg.n * msg.n);
+    const step = msg.size / (msg.n - 1);
+    let maxHeight = -Infinity;
+    for (let j = 0; j < msg.n; j++)
+      for (let i = 0; i < msg.n; i++) {
+        const h = g.height(msg.tx * msg.size + i * step, msg.tz * msg.size + j * step);
+        heights[i + j * msg.n] = h;
+        if (h > maxHeight) maxHeight = h;
+      }
+    const res: WorkerResponse = {
+      type: 'far',
+      id: msg.id,
+      tx: msg.tx,
+      tz: msg.tz,
+      heights,
+      maxHeight,
+    };
     ctx.postMessage(res, [heights.buffer]);
     return;
   }
@@ -72,6 +94,8 @@ ctx.onmessage = (e: MessageEvent<WorkerRequest>) => {
   }
   const water = msg.cys ? null : buildWaterMesh(col);
   if (water) transfer.push(water.positions.buffer as ArrayBuffer, water.flow.buffer as ArrayBuffer);
+  const props = msg.cys ? null : placeProps(msg.seed, col);
+  if (props) transfer.push(props.props.buffer as ArrayBuffer, props.grass.buffer as ArrayBuffer);
   const res: WorkerResponse = {
     type: 'column',
     id: msg.id,
@@ -80,6 +104,7 @@ ctx.onmessage = (e: MessageEvent<WorkerRequest>) => {
     chunks,
     ...(shore ? { shore } : {}),
     ...(water ? { water } : {}),
+    ...(props ? { props } : {}),
     ms: performance.now() - t0,
   };
   ctx.postMessage(res, transfer);

@@ -1,5 +1,7 @@
 import { CONFIG } from '../data/config';
 import type { ChunkEdit } from '../world/edits';
+import type { SavedBody } from '../physics/PhysicsWorld';
+import type { WaterChunk } from '../world/waterSim';
 
 export const SAVE_VERSION = 1;
 
@@ -13,14 +15,18 @@ export interface SaveMeta {
   selected: number;
   /** Time of day 0..1. */
   time: number;
+  /** Loose physics objects (logs, crates). Absent in saves made before M4.3. */
+  bodies?: SavedBody[];
 }
 
 /** Where saves live. One world per seed (user, M3). */
 export interface SaveBackend {
   loadMeta(seed: number): Promise<SaveMeta | null>;
   loadChunks(seed: number): Promise<ChunkEdit[]>;
-  /** Write the given chunks and the meta in one go. */
-  save(seed: number, meta: SaveMeta, chunks: ChunkEdit[]): Promise<void>;
+  /** Stored (disturbed) water cells. */
+  loadWater(seed: number): Promise<WaterChunk[]>;
+  /** Write the given terrain chunks, water chunks and the meta in one go. */
+  save(seed: number, meta: SaveMeta, chunks: ChunkEdit[], water?: WaterChunk[]): Promise<void>;
   wipe(seed: number): Promise<void>;
 }
 
@@ -28,10 +34,15 @@ function copyChunk(c: ChunkEdit): ChunkEdit {
   return { cx: c.cx, cy: c.cy, cz: c.cz, dens: c.dens.slice(), mat: c.mat.slice() };
 }
 
+function copyWater(c: WaterChunk): WaterChunk {
+  return { cx: c.cx, cy: c.cy, cz: c.cz, amount: c.amount.slice() };
+}
+
 /** In-memory backend: tests, and the fallback when the browser blocks storage. */
 export class MemoryBackend implements SaveBackend {
   private metas = new Map<number, SaveMeta>();
   private chunks = new Map<string, ChunkEdit>();
+  private water = new Map<string, WaterChunk>();
 
   loadMeta(seed: number): Promise<SaveMeta | null> {
     const m = this.metas.get(seed);
@@ -42,14 +53,21 @@ export class MemoryBackend implements SaveBackend {
     for (const [k, c] of this.chunks) if (k.startsWith(`${seed}|`)) out.push(copyChunk(c));
     return Promise.resolve(out);
   }
-  save(seed: number, meta: SaveMeta, chunks: ChunkEdit[]): Promise<void> {
+  loadWater(seed: number): Promise<WaterChunk[]> {
+    const out: WaterChunk[] = [];
+    for (const [k, c] of this.water) if (k.startsWith(`${seed}|`)) out.push(copyWater(c));
+    return Promise.resolve(out);
+  }
+  save(seed: number, meta: SaveMeta, chunks: ChunkEdit[], water: WaterChunk[] = []): Promise<void> {
     this.metas.set(seed, structuredClone(meta));
     for (const c of chunks) this.chunks.set(`${seed}|${c.cx},${c.cy},${c.cz}`, copyChunk(c));
+    for (const c of water) this.water.set(`${seed}|${c.cx},${c.cy},${c.cz}`, copyWater(c));
     return Promise.resolve();
   }
   wipe(seed: number): Promise<void> {
     this.metas.delete(seed);
     for (const k of [...this.chunks.keys()]) if (k.startsWith(`${seed}|`)) this.chunks.delete(k);
+    for (const k of [...this.water.keys()]) if (k.startsWith(`${seed}|`)) this.water.delete(k);
     return Promise.resolve();
   }
 }
@@ -57,6 +75,7 @@ export class MemoryBackend implements SaveBackend {
 const DB_NAME = `eden-save-w${CONFIG.worldVersion}`;
 const META = 'meta';
 const CHUNKS = 'chunks';
+const WATER = 'water';
 
 function done(tx: IDBTransaction): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -79,11 +98,12 @@ export class IdbBackend implements SaveBackend {
 
   private open(): Promise<IDBDatabase> {
     this.db ??= new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB_NAME, 1);
+      const req = indexedDB.open(DB_NAME, 2);
       req.onupgradeneeded = () => {
         const db = req.result;
         if (!db.objectStoreNames.contains(META)) db.createObjectStore(META);
         if (!db.objectStoreNames.contains(CHUNKS)) db.createObjectStore(CHUNKS);
+        if (!db.objectStoreNames.contains(WATER)) db.createObjectStore(WATER);
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error ?? new Error('could not open save database'));
@@ -112,20 +132,38 @@ export class IdbBackend implements SaveBackend {
     );
   }
 
-  async save(seed: number, meta: SaveMeta, chunks: ChunkEdit[]): Promise<void> {
+  async loadWater(seed: number): Promise<WaterChunk[]> {
     const db = await this.open();
-    const tx = db.transaction([META, CHUNKS], 'readwrite');
+    return request(
+      db.transaction(WATER).objectStore(WATER).getAll(IdbBackend.range(seed)) as IDBRequest<
+        WaterChunk[]
+      >,
+    );
+  }
+
+  async save(
+    seed: number,
+    meta: SaveMeta,
+    chunks: ChunkEdit[],
+    water: WaterChunk[] = [],
+  ): Promise<void> {
+    const db = await this.open();
+    const tx = db.transaction([META, CHUNKS, WATER], 'readwrite');
     tx.objectStore(META).put(meta, seed);
     const store = tx.objectStore(CHUNKS);
     for (const c of chunks) store.put(c, `${seed}|${c.cx},${c.cy},${c.cz}`);
+    const ws = tx.objectStore(WATER);
+    for (const c of water)
+      ws.put({ cx: c.cx, cy: c.cy, cz: c.cz, amount: c.amount }, `${seed}|${c.cx},${c.cy},${c.cz}`);
     await done(tx);
   }
 
   async wipe(seed: number): Promise<void> {
     const db = await this.open();
-    const tx = db.transaction([META, CHUNKS], 'readwrite');
+    const tx = db.transaction([META, CHUNKS, WATER], 'readwrite');
     tx.objectStore(META).delete(seed);
     tx.objectStore(CHUNKS).delete(IdbBackend.range(seed));
+    tx.objectStore(WATER).delete(IdbBackend.range(seed));
     await done(tx);
   }
 }

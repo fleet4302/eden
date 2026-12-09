@@ -81,6 +81,8 @@ interface Lake {
   r: number;
   level: number;
   depth: number;
+  /** A stream runs into or out of it, so it never runs dry. Closed pools are finite. */
+  fed: boolean;
   /** Phases of the outline wobble. */
   p1: number;
   p2: number;
@@ -102,6 +104,8 @@ export interface RiverSample {
   /** Flow velocity (m/s) of that water. */
   flowX: number;
   flowZ: number;
+  /** That water is fed by a stream (endless). False for closed pools, which can be drained. */
+  endless: boolean;
 }
 
 export const NO_WATER = -1e9;
@@ -227,6 +231,12 @@ export class RiverNet {
     if (r === 0) return null;
     const level = RiverNet.level(n);
     if (level < 0.6) return null; // too close to sea level: it would just be a tidal flat
+    // A lake needs ground to sit in. If the land around the shore falls well below the water
+    // (a clifftop, a narrow spit, the coast), shrink it, and give up if it still does not fit.
+    while (!this.lakeFits(n, r, level)) {
+      r *= 0.6;
+      if (r < 12) return null;
+    }
     const reach = r * 1.4 + RIVER.reach;
     return {
       kind: 'lake',
@@ -235,6 +245,7 @@ export class RiverNet {
       r,
       level,
       depth: Math.min(7, 1.6 + r * 0.07),
+      fed: ord >= RIVER.minOrder,
       p1: h01(this.seed, n.cx, n.cz, TAG.shape, 0) * 6.283,
       p2: h01(this.seed, n.cx, n.cz, TAG.shape, 1) * 6.283,
       p3: h01(this.seed, n.cx, n.cz, TAG.shape, 2) * 6.283,
@@ -243,6 +254,17 @@ export class RiverNet {
       minZ: n.z - reach,
       maxZ: n.z + reach,
     };
+  }
+
+  /** Is the generated ground all round a lake of radius r high enough to hold it? */
+  private lakeFits(n: Node, r: number, level: number): boolean {
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      const x = n.x + Math.cos(a) * r * 1.3;
+      const z = n.z + Math.sin(a) * r * 1.3;
+      if (this.baseHeight(x, z) < level - 1.5) return false;
+    }
+    return true;
   }
 
   private reachFrom(n: Node): Reach | null {
@@ -366,6 +388,7 @@ export class RiverNet {
     out.water = NO_WATER;
     out.flowX = 0;
     out.flowZ = 0;
+    out.endless = false;
     const G = RIVER.cell;
     const feats = this.nearFeatures(Math.floor(x / G), Math.floor(z / G));
     if (feats.length === 0) return;
@@ -443,6 +466,7 @@ export class RiverNet {
           out.water = level;
           out.flowX = fx;
           out.flowZ = fz;
+          out.endless = f.kind === 'reach' || f.fed;
         }
       } else {
         // Valley side (ground above the bank) or levee (ground below it).

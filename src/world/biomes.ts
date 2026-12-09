@@ -6,13 +6,15 @@ import type { SplineTable } from './noise';
  */
 export const GEN = {
   /**
-   * Continents are the blobs of a warped fBm; seas are the bands where it is near zero, so land
-   * masses are separated by winding channels. `openSea` widens the band over large areas.
+   * Islands (user, 2026-12-09: smaller land, wide seas). Land is where a warped fBm rises above
+   * `threshold`, so the world is open sea dotted with islands mostly 400 m to 1.5 km across.
+   * `mainland` lowers the threshold over rare large areas, which gives the few big land masses
+   * (room for mountains, long rivers and deep forest).
    */
-  continent: { wavelength: 9000, octaves: 5, gain: 3.2, channel: 0.085, round: 0.02 },
-  openSea: { wavelength: 16000, extra: 0.2 },
-  islands: { wavelength: 2200, amount: 0.07 },
-  warp: { wavelength: 2600, strength: 700 },
+  continent: { wavelength: 1700, octaves: 4, gain: 1.35, threshold: 0.3 },
+  mainland: { wavelength: 7000, lo: 0.22, hi: 0.62, boost: 0.5, gain: 1.3 },
+  islands: { wavelength: 420, amount: 0.05 },
+  warp: { wavelength: 1100, strength: 230 },
   erosion: { wavelength: 3500, octaves: 4, gain: 2.0 },
   ridges: { wavelength: 800, octaves: 3 },
   temperature: { wavelength: 3000, octaves: 3 },
@@ -23,6 +25,8 @@ export const GEN = {
   mountains: { amplitude: 128, sharpness: 1.7 },
   stacks: { wavelength: 58, minHeight: 10, maxHeight: 36 },
   overhang: { wavelengthXZ: 19, wavelengthY: 13, amplitude: 6 },
+  /** Dead land: a slow field; above the threshold nothing lives. */
+  blight: { wavelength: 2600, threshold: 0.34 },
   /** Lowest terrain height; keeps the sea floor inside the vertical chunk range. */
   floor: -60,
 } as const;

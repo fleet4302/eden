@@ -1,4 +1,5 @@
 import type { EditStore } from '../world/edits';
+import type { WaterSim } from '../world/waterSim';
 import { SAVE_VERSION, type SaveBackend, type SaveMeta } from './backend';
 
 /** Seconds between autosaves (user, M3). */
@@ -33,16 +34,20 @@ export class SaveManager {
     private readonly edits: EditStore,
     /** Snapshot of the non-terrain state, taken at save time. */
     private readonly snapshot: () => SaveMeta,
+    /** Disturbed water, saved alongside the terrain. */
+    private readonly water?: WaterSim,
   ) {}
 
   /** Load edits into the store; returns the saved meta or null for a new world. */
   async load(): Promise<SaveMeta | null> {
     try {
-      const [meta, chunks] = await Promise.all([
+      const [meta, chunks, water] = await Promise.all([
         this.backend.loadMeta(this.seed),
         this.backend.loadChunks(this.seed),
+        this.backend.loadWater(this.seed),
       ]);
       for (const c of chunks) this.edits.load(c);
+      if (this.water) for (const c of water) this.water.load(c);
       return validMeta(meta) ? meta : null;
     } catch (err) {
       this.lastError = err instanceof Error ? err.message : String(err);
@@ -65,7 +70,7 @@ export class SaveManager {
     if (this.frozen) return Promise.resolve();
     const run = async () => {
       if (this.frozen) return;
-      if (this.edits.unsaved.size === 0 && !this.metaDirty) return;
+      if (this.edits.unsaved.size === 0 && !this.metaDirty && !this.water?.unsaved.size) return;
       const keys = [...this.edits.unsaved];
       this.edits.unsaved.clear();
       this.metaDirty = false;
@@ -73,13 +78,20 @@ export class SaveManager {
         const c = this.edits.chunks.get(k);
         return c ? [c] : [];
       });
+      const wkeys = this.water ? [...this.water.unsaved] : [];
+      this.water?.unsaved.clear();
+      const wchunks = wkeys.flatMap((k) => {
+        const c = this.water?.chunks.get(k);
+        return c ? [c] : [];
+      });
       try {
-        await this.backend.save(this.seed, this.snapshot(), chunks);
+        await this.backend.save(this.seed, this.snapshot(), chunks, wchunks);
         this.saves++;
         this.lastError = null;
       } catch (err) {
         // Keep the chunks marked so the next save retries them.
         for (const k of keys) this.edits.unsaved.add(k);
+        for (const k of wkeys) this.water?.unsaved.add(k);
         this.lastError = err instanceof Error ? err.message : String(err);
       }
     };

@@ -47,6 +47,12 @@ export class Player {
   swimming = false;
   readonly forward = new Vector3(0, 0, -1);
   private readonly cap: [number, number, number] = [0, 0, 0];
+  /**
+   * Things that are not terrain but still block the way (tree trunks, boulders). Called with
+   * the feet position after each move; it pushes the position out sideways and returns true if
+   * it had to.
+   */
+  obstacles: ((feet: Vector3, radius: number) => boolean) | null = null;
 
   setPose(x: number, y: number, z: number, yawDeg?: number, pitchDeg?: number): void {
     this.pos.set(x, y, z);
@@ -145,6 +151,7 @@ export class Player {
     for (let s = 0; s < steps; s++) {
       pos.addScaledVector(vel, sdt);
       this.collide(world);
+      this.obstacles?.(pos, P.radius);
       this.findGround(world, sdt, wasGrounded || this.grounded);
     }
 

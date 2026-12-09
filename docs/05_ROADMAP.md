@@ -60,15 +60,15 @@ end; PROGRESS.md entries written before this date use the old numbers.
 
 ---
 
-### M4 — Water: rivers, lakes, flowing water and physics
+### M4 — Water: rivers, lakes, flowing water and physics — DONE (2026-12-09; not yet play-tested by the user)
 Water first, so the land and plants are shaped around it once (user, 2026-12-09).
 - **Rivers and lakes in the generator:** rivers carved from source to sea with a set flow direction
   and speed, lakes and ponds in basins at their own height, all deterministic from the seed.
   Main rivers are deep and gentle enough for boats end to end (a fully navigable network);
   mountain streams are not.
 - **Cell water (user choice):** water is tracked per cubic metre in 3D, so it pours into holes and
-  channels you dig, floods tunnels and caves, and can be dammed. Simulated in a worker, only
-  where water is disturbed; untouched sea, lakes and rivers cost nothing. Changed water saves like
+  channels you dig, floods tunnels and caves, and can be dammed. Simulated on the main thread
+  under a time budget (see PROGRESS.md for why not a worker), only where water is disturbed; untouched sea, lakes and rivers cost nothing. Changed water saves like
   terrain edits. Smoothed when meshed so it matches the faceted style.
 - **Currents and floating:** rivers push the player, boats and floating items; things bob and tilt
   on waves.

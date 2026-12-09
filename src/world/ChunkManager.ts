@@ -11,6 +11,7 @@ import type { WorkerPool } from '../workers/pool';
 import type { ChunkMeshData, ColumnResponse, WaterMeshData } from '../workers/protocol';
 import { CHUNK_SIZE, columnKey, worldToChunk } from './coords';
 import type { EditStore, PaddedEdit } from './edits';
+import type { ColumnProps } from './props';
 
 interface Column {
   cx: number;
@@ -65,6 +66,8 @@ export class ChunkManager {
   private triangles = 0;
   private disposed = false;
   private remeshJobs = 0;
+  /** Columns whose worker-built water sheet is replaced by simulated water. */
+  private hiddenWater = new Set<string>();
   /** Counts finished edit remeshes. */
   editVersion = 0;
 
@@ -80,6 +83,11 @@ export class ChunkManager {
     private readonly edits?: EditStore,
     /** Where inland water surfaces go and what they are drawn with. */
     private readonly water?: { parent: Object3D; material: Material },
+    /** Told when a column's plants and rocks arrive, and when the column is unloaded. */
+    private readonly props?: {
+      add(cx: number, cz: number, data: ColumnProps): void;
+      remove(cx: number, cz: number): void;
+    },
   ) {}
 
   setRadius(r: number): void {
@@ -203,6 +211,7 @@ export class ChunkManager {
       for (const data of res.chunks) col.meshes.set(data.cy, this.buildMesh(res.cx, res.cz, data));
       if (res.shore) this.onShore?.(res.cx, res.cz, res.shore);
       if (res.water && this.water) col.water = this.buildWater(res.cx, res.cz, res.water);
+      if (res.props) this.props?.add(res.cx, res.cz, res.props);
       col.state = 'ready';
       // Edited while the job was in flight: bring it up to date straight away.
       this.startRemesh(col);
@@ -257,6 +266,7 @@ export class ChunkManager {
     mesh.updateMatrix();
     mesh.renderOrder = 11;
     mesh.name = `water ${cx},${cz}`;
+    mesh.visible = !this.hiddenWater.has(columnKey(cx, cz));
     this.water!.parent.add(mesh);
     return mesh;
   }
@@ -264,6 +274,7 @@ export class ChunkManager {
   private disposeColumn(col: Column): void {
     for (const mesh of col.meshes.values()) this.disposeMesh(mesh);
     col.meshes.clear();
+    this.props?.remove(col.cx, col.cz);
     if (col.water) {
       this.water?.parent.remove(col.water);
       col.water.geometry.dispose();
@@ -314,6 +325,15 @@ export class ChunkManager {
         this.editVersion++;
         this.startRemesh(col);
       });
+  }
+
+  /** Hide (or show again) the worker-built river and lake sheet of a column. */
+  setStaticWaterHidden(cx: number, cz: number, hidden: boolean): void {
+    const key = columnKey(cx, cz);
+    if (hidden) this.hiddenWater.add(key);
+    else this.hiddenWater.delete(key);
+    const mesh = this.columns.get(key)?.water;
+    if (mesh) mesh.visible = !hidden;
   }
 
   /** True when no edit remesh is waiting or running (used by tests and saves). */

@@ -31,6 +31,26 @@ export const PALETTE = {
     dirt: '#6c533f',
     snow: '#d9dcd6',
     pine: '#35403a',
+    /** M5 biome ground colours (not measured; chosen to sit with the 02 palette). */
+    desertSand: '#b39a6c',
+    forestFloor: '#4d4a31',
+    pineFloor: '#5a4b3a',
+    ash: '#595657',
+  },
+  /** M5 plants and props (not measured; muted to match the terrain). */
+  flora: {
+    bark: '#4f4136',
+    barkPale: '#7a7068',
+    oak: '#565a36',
+    oakRust: '#8a5630',
+    ancient: '#2f3b2c',
+    pine: '#33403a',
+    bush: '#5f5c3a',
+    thorn: '#7d7350',
+    grass: '#7a6640',
+    grassGreen: '#5c5a35',
+    grassDry: '#8f7d53',
+    grassAsh: '#5e5b59',
   },
   /** Noon keyframe (02 §2). M2 moves these into timeOfDay.ts. */
   noon: {
