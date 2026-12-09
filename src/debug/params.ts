@@ -8,6 +8,12 @@ export interface UrlParams {
   debug: boolean;
   nofog: boolean;
   perf: boolean | null; // null = use settings
+  /** Autopilot fly test: metres to fly in a straight line (+X). */
+  fly: number | null;
+  /** Autopilot speed in m/s. */
+  flySpeed: number;
+  /** Force touch controls on (1) or off (0); null = detect. */
+  touch: boolean | null;
 }
 
 function num(v: string | null): number | null {
@@ -32,5 +38,8 @@ export function parseParams(search: string): UrlParams {
     debug: bool(p.get('debug')) ?? false,
     nofog: bool(p.get('nofog')) ?? false,
     perf: bool(p.get('perf')),
+    fly: num(p.get('fly')),
+    flySpeed: Math.max(1, num(p.get('flyspeed')) ?? 160),
+    touch: bool(p.get('touch')),
   };
 }

@@ -1,6 +1,5 @@
-import { Color, PerspectiveCamera, Scene, SRGBColorSpace, WebGLRenderer } from 'three';
+import { PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, WebGLRenderer } from 'three';
 import { events } from '../core/events';
-import { PALETTE } from '../data/palette';
 
 export interface RendererOptions {
   container: HTMLElement;
@@ -17,21 +16,29 @@ export class Renderer {
   readonly camera: PerspectiveCamera;
   private ro: ResizeObserver;
   private maxPixelRatio: number;
+  /** Current CSS size and pixel ratio. */
+  size = { width: 1, height: 1, dpr: 1 };
 
   constructor(private readonly opts: RendererOptions) {
     this.gl = new WebGLRenderer({
-      antialias: true,
+      // Anti-aliasing is done by the post pipeline's multisampled buffer.
+      antialias: false,
+      depth: false,
+      stencil: false,
       powerPreference: 'high-performance',
       preserveDrawingBuffer: opts.deterministic,
     });
     this.gl.outputColorSpace = SRGBColorSpace;
-    this.gl.setClearColor(new Color(PALETTE.world.nightGround), 1);
+    this.gl.shadowMap.enabled = true;
+    this.gl.shadowMap.type = PCFShadowMap;
+    // The pipeline refreshes the shadow map exactly once per frame.
+    this.gl.shadowMap.autoUpdate = false;
     this.gl.domElement.tabIndex = 0;
     this.gl.domElement.id = 'eden-canvas';
     opts.container.appendChild(this.gl.domElement);
 
     this.maxPixelRatio = opts.maxPixelRatio;
-    this.camera = new PerspectiveCamera(opts.fov, 1, 0.1, 2000);
+    this.camera = new PerspectiveCamera(opts.fov, 1, 0.2, 3000);
     this.scene.background = null;
 
     this.ro = new ResizeObserver(() => this.resize());
@@ -60,11 +67,8 @@ export class Renderer {
     this.gl.setSize(width, height, false);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
-    events.emit('resize', { width, height, dpr });
-  }
-
-  render(): void {
-    this.gl.render(this.scene, this.camera);
+    this.size = { width, height, dpr };
+    events.emit('resize', this.size);
   }
 
   dispose(): void {

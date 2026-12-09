@@ -1,0 +1,58 @@
+import { CHUNK_SIZE, PAD_LO, SAMPLES, columnKey } from './coords';
+import { WorldGen, type ColumnData } from './density';
+import type { BaseWorld } from './edits';
+
+/** Columns kept in memory; a brush touches at most four at once. */
+const CACHE = 12;
+
+/**
+ * Reads the generated world sample by sample on the main thread (the brush needs to know what
+ * it is digging). Whole columns are computed once and cached, so a held dig costs almost nothing
+ * after the first touch.
+ */
+export class GeneratedWorld implements BaseWorld {
+  private readonly gen: WorldGen;
+  private readonly cache = new Map<string, ColumnData>();
+
+  constructor(seed: number) {
+    this.gen = new WorldGen(seed);
+  }
+
+  private column(cx: number, cz: number): ColumnData {
+    const key = columnKey(cx, cz);
+    let col = this.cache.get(key);
+    if (col) {
+      // Refresh recency.
+      this.cache.delete(key);
+    } else {
+      col = this.gen.sampleColumn(cx, cz);
+      if (this.cache.size >= CACHE) {
+        const oldest = this.cache.keys().next().value;
+        if (oldest !== undefined) this.cache.delete(oldest);
+      }
+    }
+    this.cache.set(key, col);
+    return col;
+  }
+
+  density(x: number, y: number, z: number): number {
+    const cx = Math.floor(x / CHUNK_SIZE);
+    const cz = Math.floor(z / CHUNK_SIZE);
+    const col = this.column(cx, cz);
+    return this.gen.columnDensity(
+      col,
+      x - cx * CHUNK_SIZE + PAD_LO,
+      z - cz * CHUNK_SIZE + PAD_LO,
+      y,
+    );
+  }
+
+  material(x: number, y: number, z: number): number {
+    const cx = Math.floor(x / CHUNK_SIZE);
+    const cz = Math.floor(z / CHUNK_SIZE);
+    const col = this.column(cx, cz);
+    const i = x - cx * CHUNK_SIZE + PAD_LO;
+    const k = z - cz * CHUNK_SIZE + PAD_LO;
+    return this.gen.material(col, i + k * SAMPLES, y);
+  }
+}

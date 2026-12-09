@@ -5,6 +5,9 @@ export interface EdenEvents {
   'settings:changed': { key: string };
   'pointerlock:changed': { locked: boolean };
   'visibility:changed': { hidden: boolean };
+  /** The player's held materials or selected fill material changed. */
+  'stock:changed': Record<string, never>;
+  'save:done': { ok: boolean };
 }
 
 type Handler<T> = (payload: T) => void;

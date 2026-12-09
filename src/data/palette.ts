@@ -18,17 +18,33 @@ export const PALETTE = {
     amber: '#fedda7',
     panic: '#b34a58',
     lampPoolTeal: '#3f6654',
+    moon: '#b9bcc4',
   },
   terrain: {
     coastalRock: '#545158',
     basalt: '#414141',
     turf: '#7d5c3b',
+    moor: '#88745a',
+    shingle: '#9e927e',
+    mud: '#4d3f36',
+    /** Not measured in 02; uses the driftwood/timber brown for exposed soil. */
+    dirt: '#6c533f',
+    snow: '#d9dcd6',
     pine: '#35403a',
+  },
+  /** Noon keyframe (02 §2). M2 moves these into timeOfDay.ts. */
+  noon: {
+    sun: '#fff6e5',
+    skyZenith: '#4b8db0',
+    fog: '#bbc0c3',
+    waterCoastal: '#557e90',
   },
   structure: {
     oxblood: '#6e2624',
     oxbloodNight: '#4a1b1b',
     stripeCream: '#d8d2c5',
+    plaster: '#cfc6b8',
+    timber: '#6c533f',
   },
   hemi: {
     noonSky: '#96a7b1',

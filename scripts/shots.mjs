@@ -3,7 +3,7 @@
 //        npm run shots -- 1 3     (only those shot ids)
 //        npm run shots -- --no-perf
 // Env:   EDEN_CHROME=<path>       use a specific Chrome/Chromium executable
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
@@ -20,7 +20,7 @@ const onlyIds = args.filter((a) => /^\d+$/.test(a)).map(Number);
 
 async function readShotIds(server) {
   const mod = await server.ssrLoadModule('/src/debug/shots.ts');
-  return mod.SHOTS.map((s) => ({ id: s.id, name: s.name }));
+  return mod.SHOTS.map((s) => ({ id: s.id, name: s.name, reference: s.reference }));
 }
 
 async function waitReady(page, timeout = 30000) {
@@ -29,6 +29,34 @@ async function waitReady(page, timeout = 30000) {
   });
   const err = await page.evaluate(() => window.__EDEN__?.error);
   if (err) throw new Error(`Game reported error: ${err}`);
+}
+
+const mime = (f) => (f.endsWith('.png') ? 'image/png' : 'image/jpeg');
+
+/** Side-by-side sheet: our shot next to its reference, for the look sign-off (02 §5). */
+async function compareSheet(context, shot, file) {
+  let ref;
+  try {
+    ref = await readFile(resolve(root, shot.reference));
+  } catch {
+    return null; // references are git-ignored; skip quietly when absent
+  }
+  const ours = await readFile(file);
+  const img = (buf, f) => `data:${mime(f)};base64,${buf.toString('base64')}`;
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 1920, height: 596 });
+  await page.setContent(`<body style="margin:0;background:#171317;color:#f2efe9;font:600 20px sans-serif">
+    <div style="display:flex;gap:0">
+      <figure style="margin:0"><img src="${img(ours, file)}" style="width:960px;height:540px;object-fit:cover;display:block">
+        <figcaption style="padding:14px 18px">EDEN · shot ${shot.id} · ${shot.name}</figcaption></figure>
+      <figure style="margin:0"><img src="${img(ref, shot.reference)}" style="width:960px;height:540px;object-fit:cover;display:block">
+        <figcaption style="padding:14px 18px;color:#cababc">Reference · ${shot.reference} (comparison only, never shipped)</figcaption></figure>
+    </div></body>`);
+  await page.waitForFunction(() => [...document.images].every((i) => i.complete));
+  const out = resolve(outDir, `compare-${shot.id}-${shot.name}.png`);
+  await page.screenshot({ path: out });
+  await page.close();
+  return out;
 }
 
 async function main() {
@@ -68,6 +96,8 @@ async function main() {
         await page.locator('#eden-canvas').screenshot({ path: file });
         if (logs.length) throw new Error(logs.join('\n'));
         console.log(`✓ shot ${shot.id} → ${file}`);
+        const sheet = await compareSheet(context, shot, file);
+        if (sheet) console.log(`  compare → ${sheet}`);
       } catch (e) {
         failures.push(`shot ${shot.id}: ${e.message}`);
         console.error(`✗ shot ${shot.id}: ${e.message}`);

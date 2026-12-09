@@ -1,0 +1,78 @@
+/// <reference lib="webworker" />
+import { buildChunkMesh, createMeshScratch } from '../meshing/chunkMesh';
+import { CHUNK_SIZE, CY_MAX, CY_MIN, PAD_LO, SAMPLES } from '../world/coords';
+import { WorldGen } from '../world/density';
+import { findPlaceholderSites } from '../world/structures/sites';
+import type { ChunkMeshData, WorkerRequest, WorkerResponse } from './protocol';
+
+/** Metres between shore-map samples (must match render/shoreMap.ts SHORE_CELL). */
+const SHORE_STEP = 4;
+
+const ctx = self as unknown as DedicatedWorkerGlobalScope;
+const scratch = createMeshScratch();
+let gen: WorldGen | null = null;
+
+function getGen(seed: number): WorldGen {
+  if (!gen || gen.seed !== seed) gen = new WorldGen(seed);
+  return gen;
+}
+
+ctx.onmessage = (e: MessageEvent<WorkerRequest>) => {
+  const msg = e.data;
+  const g = getGen(msg.seed);
+  if (msg.type === 'probe') {
+    const heights = new Float64Array(msg.points.length / 2);
+    for (let i = 0; i < heights.length; i++)
+      heights[i] = g.height(msg.points[i * 2]!, msg.points[i * 2 + 1]!);
+    const res: WorkerResponse = { type: 'probe', id: msg.id, heights };
+    ctx.postMessage(res, [heights.buffer]);
+    return;
+  }
+  if (msg.type === 'sites') {
+    const res: WorkerResponse = { type: 'sites', id: msg.id, sites: findPlaceholderSites(g) };
+    ctx.postMessage(res);
+    return;
+  }
+  const t0 = performance.now();
+  const col = g.sampleColumn(msg.cx, msg.cz);
+  const chunks: ChunkMeshData[] = [];
+  const transfer: ArrayBuffer[] = [];
+  for (let cy = CY_MIN; cy <= CY_MAX; cy++) {
+    if (msg.cys && !msg.cys.includes(cy)) continue;
+    const m = buildChunkMesh(
+      g,
+      col,
+      cy,
+      scratch,
+      msg.edits?.find((e) => e.cy === cy),
+    );
+    if (!m) continue;
+    chunks.push(m);
+    transfer.push(
+      m.positions.buffer as ArrayBuffer,
+      m.normals.buffer as ArrayBuffer,
+      m.colors.buffer as ArrayBuffer,
+    );
+  }
+  let shore: Float32Array | undefined;
+  if (!msg.cys) {
+    // 8×8 coarse heights at the centre of each 4 m cell, for the water's shore map.
+    const n = CHUNK_SIZE / SHORE_STEP;
+    shore = new Float32Array(n * n);
+    for (let j = 0; j < n; j++)
+      for (let i = 0; i < n; i++)
+        shore[i + j * n] =
+          col.height[PAD_LO + i * SHORE_STEP + 2 + (PAD_LO + j * SHORE_STEP + 2) * SAMPLES]!;
+    transfer.push(shore.buffer as ArrayBuffer);
+  }
+  const res: WorkerResponse = {
+    type: 'column',
+    id: msg.id,
+    cx: msg.cx,
+    cz: msg.cz,
+    chunks,
+    ...(shore ? { shore } : {}),
+    ms: performance.now() - t0,
+  };
+  ctx.postMessage(res, transfer);
+};

@@ -9,7 +9,11 @@ export interface Settings {
   masterVolume: number; // 0..1
   maxPixelRatio: number;
   showPerf: boolean;
+  quality: Quality;
 }
+
+export type Quality = 'high' | 'medium' | 'low';
+export const QUALITIES: readonly Quality[] = ['high', 'medium', 'low'];
 
 export const SETTINGS_VERSION = 1;
 export const SETTINGS_KEY = 'eden:settings';
@@ -22,6 +26,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   masterVolume: 0.8,
   maxPixelRatio: 2,
   showPerf: true,
+  quality: 'high',
 });
 
 interface Stored {
@@ -42,6 +47,7 @@ function sanitize(raw: Record<string, unknown>): Settings {
     if (typeof v === typeof DEFAULT_SETTINGS[key])
       (out as unknown as Record<string, unknown>)[key] = v;
   }
+  if (!QUALITIES.includes(out.quality)) out.quality = DEFAULT_SETTINGS.quality;
   return out;
 }
 

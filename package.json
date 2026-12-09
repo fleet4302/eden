@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "vite",
+    "phone": "vite --host",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
@@ -17,11 +18,15 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm run test",
-    "shots": "node scripts/shots.mjs"
+    "shots": "node scripts/shots.mjs",
+    "worldmap": "node scripts/worldmap.mjs",
+    "flytest": "node scripts/flytest.mjs",
+    "playtest": "node scripts/playtest.mjs"
   },
   "dependencies": {
     "@fontsource/alegreya": "5.3.1",
     "@fontsource/barlow-condensed": "5.3.1",
+    "postprocessing": "6.39.6",
     "three": "0.187.0"
   },
   "devDependencies": {

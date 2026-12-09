@@ -2,21 +2,39 @@
 
 Build in this order. **Do not start a milestone until the previous one meets its acceptance
 criteria.** Each milestone ends with: `npm run build` clean, `npm test` green, `npm run shots`
-updated, and a short entry in `docs/PROGRESS.md` (what was done, screenshots, known issues).
+updated, `npm run playtest` passing, and a short entry in `docs/PROGRESS.md` (what was done,
+screenshots, known issues).
 
 The look pass (M2) comes early on purpose: if it doesn't look like Dredge by M2, fix that before
 adding gameplay.
 
+**Revised 2026-12-09 (user).** M0–M3 are as originally planned. Everything after M3 was re-planned
+to add nature and wildlife, a grittier look, Rust-style survival, modular gun crafting, deeper
+fishing and boating, weather with seasons and an off-road bike. See "Old → new numbering" at the
+end; PROGRESS.md entries written before this date use the old numbers.
+
+## Project-wide decisions (user, 2026-12-09)
+
+- **Single-player.** The world stays seed-deterministic so co-op can be added after the last
+  milestone without a rewrite. No server code is written until then.
+- **Tone: uneasy and gritty.** After M2's look is signed off, the look moves toward Resident Evil
+  unease inside the Dredge style: darker, dirtier, harsher contrast, more decay (see M5).
+- **Scarce and loud guns.** Ammo is hard to make, shots are loud and draw creatures at night.
+- **Death:** your gear drops in a corpse bag where you died; you respawn at your last lit
+  lighthouse or bed and run back for it.
+- **Original designs.** The bike, boats, guns, creatures and ships are our own designs; nothing
+  from Dredge, Rust or Resident Evil assets, names or art.
+
 ---
 
-### M0 — Scaffold and tooling
+### M0 — Scaffold and tooling — DONE
 - Vite + TS strict + three, ESLint/Prettier, vitest, folder layout from 03 §2.
 - Render loop, resize, typed event bus, input manager, settings.
 - Debug: lil-gui, perf overlay, URL params, `npm run shots` (Playwright).
 - **Accept:** blank scene with a test cube at 60 fps; shots script outputs a PNG; CI-style
   `npm run check` = typecheck + lint + test.
 
-### M1 — Infinite smooth terrain
+### M1 — Infinite smooth terrain — DONE
 - `hash32`, seeded noise, climate fields, height splines, density/material (04 §1–3, no caves/props yet).
 - Surface nets (unit-tested), worker pool, ChunkManager streaming + priorities + disposal.
 - Flat-shaded vertex-coloured terrain material.
@@ -25,62 +43,181 @@ adding gameplay.
   (chunks dispose); the same seed gives an identical world; continents and seas both visible within
   ~3 km of spawn; determinism test passes.
 
-### M2 — The Dredge look (vertical slice of visuals)
+### M2 — The Dredge look (vertical slice of visuals) — DONE (look signed off by the user)
 - TimeOfDay gradient table driving sky, sun/moon, hemi, fog, exposure.
 - Shared fog chunk (distance + height), sky dome, water shader (Gerstner, depth colour, shore
   foam), follow shadows, post stack (grade, vignette, grain, bloom).
 - Placeholder ruined lighthouse (hand-placed) for shots 1, 2 and 4; volumetric beam.
 - **Accept:** shots 1–5 (02 §4) side by side with `taste/` references: the user signs off on the look.
-  Fog colour == horizon colour at all times of day. Still 60 fps.
+  Fog colour == horizon colour at all times of day. 60 fps check still pending on real hardware.
 
-### M3 — Player and terraforming
+### M3 — Player and terraforming — DONE (awaiting user play-test on phone/PC)
 - Capsule controller (walk, sprint, jump, swim, step-up), first-person camera + F5 third person.
-- BVH raycast interaction; dig/fill spherical brush with material pickup; edits + neighbour remesh.
-- Save/load of edits + player (IndexedDB), autosave.
+- Triangle-grid raycast interaction; dig/fill spherical brush with material pickup; edits + neighbour remesh.
+- Save/load of edits + player (IndexedDB), autosave. Touch controls and `npm run phone`.
 - **Accept:** dig a 10 m tunnel through a hill and fill a bay with sand; reload the page and it's all
   still there; no falling through terrain at chunk borders.
 
-### M4 — Building
+---
+
+### M4 — Nature and ambient life
+Turns the bare land into a place. Data only for gathering: chopping and harvesting arrive in M7.
+- **Flora:** trees by biome (e.g. windswept pine, gnarled oak, dead trees in marsh and corrupted
+  ground, driftwood and kelp on shore), bushes, rocks and boulders, grass tufts, flowers, reeds,
+  shells and washed-up debris. Flat-shaded, faceted, vertex-coloured, same Eden Lit shader.
+- **Placement:** deterministic from the seed per chunk column (worker side, `hash32` only), by
+  biome, slope, height, moisture and distance from water; never on steep ground or inside digs;
+  player edits remove props they bury; props are instanced (one draw call per type per chunk).
+- **Wind** sway in the vertex shader (cheap); stronger toward the coast.
+- **Ambient life (cosmetic, no gameplay yet):** gulls and shore birds, crabs on beaches, crows in
+  inland trees, fish shadows near the shore. Simple state machines, hard cap on active animals,
+  all deterministic spawn rules, no per-frame allocation. Hooks for sound added in M15.
+- **Perf:** prop budget per quality level (Low draws fewer and shorter grass); phones stay playable.
+- **Accept:** shots 1–5 updated, land no longer bare, 5 distinct biomes read apart at a glance;
+  prop placement is byte-identical for the same seed (test); fly test shows no hitch > 50 ms with
+  props on; Low quality on a phone stays smooth.
+
+### M5 — The gritty look pass
+Moves the look from the signed-off M2 toward "uneasy". The user supplies Resident Evil-style
+reference stills (stored under `reference/`, never committed); the user signs off before more
+content is built in it.
+- Tune, not rebuild: lower key-light level and saturation, deeper blacks, stronger vignette and
+  grain, harsher contrast and a cooler/sicklier colour grade, shorter fog at dusk and night.
+- **Decay and dirt:** grime and stain tints on rock and wood, moss and rot on old structures,
+  leaning and broken props, crooked fences and signs of struggle (kept non-graphic).
+- **Light as relief:** pools of warm light against oppressive dark; flicker on lamps; tighter
+  shadows; interior spaces (tunnels, huts) darker than outside.
+- All new values are sliders in the Look folder and `timeOfDay.ts`, so the user can retune.
+- **Accept:** the five signature shots re-shot and compared side by side with the references; the
+  user signs off ("feels uneasy to play"); still within the perf budget.
+
+### M6 — Building
 - Shape library, placement ghost (green/red), rotation, 0.5 m snapping, piece removal, block-layer
   meshing worker, piece collision, save/load.
+- Rust-style tiers are added in M7 (twig → wood → stone → metal) once materials exist.
 - **Accept:** build a 2-storey stone hut with stairs, roof wedges, window and door, walk inside; 1 draw
   call per chunk for pieces; survives reload.
 
-### M5 — Items, spatial inventory, crafting, gathering
+### M7 — Items, spatial inventory, crafting, gathering and survival needs
 - Item registry (shape, stack, tags), spatial grid inventory (place/rotate/drag/split, auto-fit),
-  hotbar, item drops, chopping trees/props, ore, recipes with discovery, stations (workbench, furnace),
-  chests. Hunger/health HUD.
+  hotbar, item drops, chopping trees and breaking props, ore, chests.
+- **Recipes** with discovery, stations (workbench tiers 1–3, furnace), **blueprint research**
+  (learn recipes by finding or researching items), building tiers (twig, wood, stone, metal).
+- **Survival needs:** hunger, thirst, body temperature, bleeding and bandages, health HUD.
+- **Death and corpse bag:** gear drops where you died; respawn at your last bed (lit lighthouses
+  join in M10); bags last until looted or a long timer.
 - **Accept:** from spawn with nothing: driftwood tools → stone tools → workbench → furnace → copper
-  bar, all by play. Inventory unit tests cover packing/rotation.
+  bar, all by play; die, respawn and recover the bag; inventory unit tests cover packing/rotation.
 
-### M6 — Boats and sailing
-- Boat slip piece, boat crafting tiers (raft, skiff), boarding, arcade handling, buoyancy, boat
-  camera, boat cargo grid, hull HP + shallow/rock collision, docks, boat persistence.
+### M8 — Boats and sailing
+- Boat slip piece, boat crafting tiers (raft, skiff, then larger), boarding, arcade handling,
+  buoyancy, boat camera, boat cargo grid, hull HP + shallow/rock collision, docks, boat persistence.
+- **Modular boats:** swap hull, sails, oars, engine, storage and lantern; each changes speed,
+  handling, cargo and noise; damage and repair.
+- **Stranded ships:** abandoned ships found at sea and on shores, placed deterministically; rarity
+  tiers scale how powerful the ship is and how good its loot is; scenes with signs of struggle
+  (bodies, scattered gear, notes) and, on rarer ones, remnants of the supernatural (wrong
+  lanterns, damp footprints, writing that should not be there). You can repair and claim them.
 - **Accept:** build a raft, sail 1 km along the coast and to an island, dock, walk off, reload, and the
-  boat is where you left it.
+  boat is where you left it; find and loot a stranded ship of each of 3 rarities; upgrade a boat.
 
-### M7 — Fishing
-- Fishing-spot generation, equipment, timing-ring minigame, species tables (biome × depth × time),
-  fish as shaped cargo, cooking at the smoker, rendering oil.
-- **Accept:** ≥ 12 species across ≥ 4 biomes; catching works from shore and boat; fish fill the cargo
-  grid by shape.
+### M9 — Fishing
+Fishing is a first-person dive into the water, not a timing bar.
+- **Cast and become the hook:** when you release the cast, the camera moves to the hook and your
+  character is hidden (cheap to draw); you swim the lure through the water, steering, sinking,
+  twitching to attract. Underwater view is simplified (short fog, few props) to keep frames high.
+- **Catching:** fish have senses and moods; you lure one, let it nibble, set the hook, fight it.
+  A catch takes about 25 seconds for common fish up to about 2 minutes for rare ones; failure
+  (line snaps, fish loses interest, scared off) is possible but never frustrating.
+- **Gear:** rod tiers, lines, bait, lures; nets and crab pots as passive fishing.
+- Fishing-spot generation, species tables (biome × depth × time × weather later), at least 12 species
+  across 4 biomes, fish as shaped cargo, cooking at the smoker, rendering oil.
+- **Accept:** ≥ 12 species across ≥ 4 biomes; catching works from shore and from a boat; a common
+  fish takes ~25 s and a rare one up to ~2 min in the test; fish fill the cargo grid by shape;
+  frame rate in hook view is no worse than walking.
 
-### M8 — Night, panic, creatures, lighthouses
+### M10 — Night, panic, creatures and lighthouses
 - Panic meter + effects (post distortion, whispers, hallucinations), light registry, point-light
   pool, Fog Walker / Something Below / False Light.
 - Structure placement (04 §5) for ruined lighthouses + docks; lighthouse restoration, fuel, beam,
   fog holes, fast travel, respawn; player-built lighthouse validation.
+- Supernatural traces from M8 wrecks hook into the same panic system.
 - **Accept:** surviving a night is tense without light and safe inside a lit radius; restore a found
   lighthouse and then build your own on another headland; fast travel between them.
 
-### M9 — Content, audio, polish, performance
+### M11 — Guns, hunting, predators and hostile humans
+Scarce, loud, dangerous. Guns are the strongest answer to threats, never the only one.
+- **Modular gun crafting:** pistols and rifles are assembled from separately crafted parts
+  (receiver, barrel, stock, sights, magazine, attachments). Each part has tiers and changes
+  damage, range, recoil, spread, reload speed, jam rate and noise. Ammo is crafted in stages from
+  scarce materials; calibres differ. Guns have condition, wear and repair.
+- **Shooting:** hitscan with bullet drop for rifles, recoil and sway, aim-down-sights, reloading,
+  hit effects, suppressed-by-design noise model (a shot is heard by creatures out to a distance).
+- **Hunting:** huntable prey (deer, rabbits, boar) flee from noise and scent, drop meat, hide and
+  bone; **predators** (wolves, bears) hunt in packs and in their own territory.
+- **Hostile humans:** scavenger and raider groups camp at wrecks and outposts, patrol, use cover,
+  call for each other; loot tables scale with danger.
+- **Accept:** craft a pistol and a rifle from parts and see their stats differ; hunt a deer for
+  meat and hide; survive a wolf pack and clear a scavenger camp; shots at night draw creatures;
+  ammo scarcity feels right across a 30-minute test.
+
+### M12 — Homestead: farming, cooking, pests and tameable animals
+- **Farming and planting:** crops and saplings by biome and (after M13) season, watering, growth
+  stages, harvest, seed saving, trees you plant and fell.
+- **Cooking:** campfire, stove, preservation and spoilage; food buffs and risks.
+- **Pests and thieves:** raccoons, mice, crows and others by biome and weather steal or spoil
+  left-out food and unprotected crops; traps, scarecrows, lockable containers, guard animals.
+- **Tameable animals:** befriend or feed some animals; companions and livestock (eggs, wool, meat).
+- **Accept:** grow and harvest a crop; a night raccoon steals unprotected food and is stopped by a
+  lock; tame an animal and keep it across a reload.
+
+### M13 — Weather and seasons
+Full simulation: weather patterns plus a calendar of seasons.
+- **Weather:** rain, thunderstorms, wind, heavy fog, snow in cold biomes; affects visibility,
+  sea waves, boat handling, temperature, fire, sound and creature behaviour.
+- **Seasons:** four seasons over a longer cycle; change daylight length, temperature, snow and ice,
+  crop growth, animal behaviour and migration, fish and gull populations, tree colour.
+- Weather is deterministic from the seed and the world clock, so saves need only the clock.
+- **Accept:** a full year can be played in accelerated test time; a storm makes boating dangerous and
+  extinguishes open fires; crops die in winter without shelter; the five signature shots exist
+  for each season; no frame-rate loss from weather beyond its budget.
+
+### M14 — The off-road bicycle (and the vehicle foundation)
+- An original, odd-looking off-road bicycle (not a regular road bike): fat tyres, sturdy frame,
+  built from crafted parts; speed and effort depend on slope, ground and load.
+- Frame, tyres, brakes, rack, lantern and cargo are upgrades; stamina cost; noise; repairs.
+- Built on a small vehicle layer (rider, wheels on terrain, collision) that carts and motor vehicles
+  can reuse later.
+- **Accept:** craft and ride the bike across hills, sand and a shallow ford; carry cargo; park it
+  and find it after a reload.
+
+### M15 — Content, audio, polish, performance
 - Remaining biomes/props/structures (wrecks, stones, sea caves), corruption overlay, horizon ring
-  (distant silhouettes), map screen with fog-of-war, audio (ambience by time/biome, SFX, panic
-  layers), title screen, settings, save slots, perf pass vs budgets (03 §7).
+  (distant silhouettes), map screen with fog-of-war, audio (ambience by time/biome/season/weather,
+  SFX, panic layers, gunshot and creature hearing), title screen, settings, save slots, perf pass
+  vs budgets (03 §7).
 - **Accept:** 30-minute playtest from a fresh seed with no blockers; all budgets met.
 
 ---
 
 ## Later (post-MVP backlog)
-Traders/NPC keepers, quests and lore, weather storms, rivers/lakes, water-filled caves, multiplayer
-(authoritative server; the world design is already deterministic), mobile controls.
+Co-op multiplayer (authoritative server; the world is already deterministic), traders/NPC keepers,
+quests and lore, rivers/lakes, water-filled caves, carts and motor vehicles on the M14 layer,
+mobile polish beyond the test controls.
+
+## Old → new numbering
+| Old | New |
+|-----|-----|
+| M0–M3 | M0–M3 (unchanged) |
+| — | M4 Nature and ambient life (new) |
+| — | M5 The gritty look pass (new) |
+| M4 Building | M6 Building |
+| M5 Items, inventory, crafting | M7 (adds survival needs, tiers, research, death) |
+| M6 Boats | M8 Boats (adds modular boats, stranded ships) |
+| M7 Fishing | M9 Fishing (new hook-view system) |
+| M8 Night, panic, creatures, lighthouses | M10 |
+| — | M11 Guns, hunting, predators, hostile humans (new) |
+| — | M12 Homestead (new) |
+| — | M13 Weather and seasons (new; was a backlog item) |
+| — | M14 Off-road bicycle (new) |
+| M9 Content, audio, polish | M15 |

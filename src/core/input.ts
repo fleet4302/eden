@@ -8,6 +8,7 @@ export type Action =
   | 'moveRight'
   | 'jump'
   | 'crouch'
+  | 'descend'
   | 'sprint'
   | 'interact'
   | 'inventory'
@@ -15,6 +16,7 @@ export type Action =
   | 'primary'
   | 'secondary'
   | 'pause'
+  | 'flyToggle'
   | 'debugToggle';
 
 /** Binding codes: KeyboardEvent.code, or 'Mouse0'/'Mouse1'/'Mouse2'. */
@@ -25,15 +27,18 @@ export const DEFAULT_BINDINGS: Readonly<Bindings> = {
   moveBack: ['KeyS', 'ArrowDown'],
   moveLeft: ['KeyA', 'ArrowLeft'],
   moveRight: ['KeyD', 'ArrowRight'],
-  jump: ['Space'],
-  crouch: ['ControlLeft', 'KeyC'],
-  sprint: ['ShiftLeft'],
+  jump: ['Space', 'TouchJump'],
+  // Not Ctrl: Ctrl+W closes the browser tab while moving forward.
+  crouch: ['KeyC'],
+  descend: ['KeyQ', 'KeyC', 'TouchDive'],
+  sprint: ['ShiftLeft', 'TouchSprint'],
   interact: ['KeyE'],
   inventory: ['Tab', 'KeyI'],
-  toggleCamera: ['F5'],
-  primary: ['Mouse0'],
-  secondary: ['Mouse2'],
+  toggleCamera: ['F5', 'TouchCam'],
+  primary: ['Mouse0', 'TouchDig'],
+  secondary: ['Mouse2', 'TouchFill'],
   pause: ['Escape'],
+  flyToggle: ['KeyV'],
   debugToggle: ['Backquote'],
 };
 
@@ -48,6 +53,11 @@ export class InputState {
   mouseDX = 0;
   mouseDY = 0;
   wheel = 0;
+  /** Analogue move stick from touch controls, each axis -1..1 (x = right, y = forward). */
+  stickX = 0;
+  stickY = 0;
+  /** True while touch controls are driving the camera (no pointer lock on phones). */
+  touchLook = false;
 
   constructor(public bindings: Bindings = structuredClone(DEFAULT_BINDINGS)) {}
 
@@ -80,6 +90,17 @@ export class InputState {
   axis(neg: Action, pos: Action): number {
     return (this.isDown(pos) ? 1 : 0) - (this.isDown(neg) ? 1 : 0);
   }
+  /** Forward/right movement, keys plus the touch stick, each clamped to -1..1. */
+  moveForward(): number {
+    return Math.max(-1, Math.min(1, this.axis('moveBack', 'moveForward') + this.stickY));
+  }
+  moveRight(): number {
+    return Math.max(-1, Math.min(1, this.axis('moveLeft', 'moveRight') + this.stickX));
+  }
+  /** May the camera turn? Mouse needs pointer lock; touch always can. */
+  get lookActive(): boolean {
+    return this.touchLook;
+  }
   rebind(a: Action, codes: string[]): void {
     this.bindings[a] = [...codes];
   }
@@ -106,6 +127,9 @@ const BLOCK_DEFAULT = new Set([
 /** DOM-attached input manager with pointer lock. */
 export class Input extends InputState {
   locked = false;
+  override get lookActive(): boolean {
+    return this.locked || this.touchLook;
+  }
   private disposers: (() => void)[] = [];
 
   constructor(private readonly target: HTMLElement) {

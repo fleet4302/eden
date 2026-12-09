@@ -39,6 +39,12 @@ describe('settings', () => {
     expect(s.invertY).toBe(true);
     expect('bogus' in s).toBe(false);
   });
+  it('rejects unknown quality values', () => {
+    const kv = memKV({ [SETTINGS_KEY]: JSON.stringify({ v: 1, data: { quality: 'ultra' } }) });
+    expect(loadSettings(kv).quality).toBe('high');
+    const kv2 = memKV({ [SETTINGS_KEY]: JSON.stringify({ v: 1, data: { quality: 'low' } }) });
+    expect(loadSettings(kv2).quality).toBe('low');
+  });
   it('store persists changes', () => {
     const kv = memKV();
     const store = new SettingsStore(kv);
