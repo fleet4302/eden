@@ -1,0 +1,8 @@
+dist/
+node_modules/
+shots/
+reference/
+taste/
+docs/
+package-lock.json
+*.md

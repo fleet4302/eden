@@ -1,0 +1,9 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`hash32 > locks known values (catches accidental algorithm changes) 1`] = `
+[
+  0,
+  702111548,
+  578657818,
+]
+`;

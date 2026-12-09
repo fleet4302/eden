@@ -1,0 +1,672 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taste · Coastal Dread World</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,600;0,700;1,500&family=Barlow+Condensed:wght@500;600;700&display=swap">
+<style>
+  :root {
+    --canvas: #141414;
+    --canvas-ink: #8a8a8a;
+    --canvas-ink-strong: #ededed;
+    --canvas-panel: rgba(28,28,28,.92);
+    --canvas-line: rgba(255,255,255,.1);
+  }
+  :root {
+    --taste-ground: #29282c;
+    --taste-ink: #f5f2e6;
+    --taste-ink-soft: #b2ac99;
+    --taste-line: rgba(232,220,192,.18);
+    --taste-accent: #fafaef;
+    --taste-amber: #fedda7;
+    --taste-sea-day: #557e90;
+    --taste-sea-night: #172727;
+    --taste-sky-day: #4b8db0;
+    --taste-fog-day: #bbc0c3;
+    --taste-fog-dusk: #8c8686;
+    --taste-panic: #b34a58;
+    --taste-sans: "Barlow Condensed", sans-serif;
+    --taste-serif: "Alegreya", serif;
+    --taste-ease: cubic-bezier(.22,.82,.24,1);
+  }
+</style>
+<script src="canvas.js"></script>
+</head>
+<body>
+<!--
+TASTE · COASTAL DREAD WORLD
+Source:   In-game captures + 8K press renders (lighthouse.jpg, 5_.png, 7_.png, 10_.png, 12_.png, panic.jpg) · captured 2026-12-08 (source.jpg is the reference: not committed, remove it before sharing)
+Feels:    illustrative faceted low-poly; smoky plum-charcoal night air, muted slate-teal water, and sharp warm-cream beacon pools
+Rules:    - Fog equals horizon sky at every hour: noon #bbc0c3, dusk #8c8686, night #29282c (never pure #000000 sky)
+          - Flattened facet lighting (uFacetStrength 0.32, wrap 0.5): rock facets span #2f2f2f to #414141 without specular sheen
+          - Surface saturation stays ≤ 38% HSL across terrain and water; only beacons (#fafaef / #fedda7) and anomalies exceed 55%
+          - Point and spot lamps add colour × attenuation with 0% N·L shading, casting soft teal-lit pools (#3f6654) on dark water
+          - Shoreline foam is a crisp 2-step band (#e6e8dc day, #5b6e74 night) broken into chunky ribbons, zero mirror reflections
+          - Panic shifts night fog toward #100e17 and injects crimson-magenta wisps (#360c22 / #b34a58) with 0.6% RGB split
+Swaps:    Proprietary display condensed & serif → Barlow Condensed (600/700) and Alegreya (600/700), open-licence Google Fonts
+Avoid:    PBR roughness noise, smooth Phong/GGX highlights, pure black night fog, saturated green grass, realistic planar reflections
+-->
+
+<!-- 1. Source -->
+<template id="source" data-name="Source · headland beacon at night (1920×1080)" data-w="720">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font: 500 13px/18px var(--taste-sans); }
+    figure { margin: 0; padding: 18px 18px 14px; }
+    img { display: block; width: 100%; height: auto; border: 1px solid var(--taste-line); }
+    figcaption { display: flex; justify-content: space-between; margin-top: 10px; color: var(--taste-ink-soft); letter-spacing: .03em; }
+  </style>
+  <figure>
+    <img src="source.jpg" alt="Reference night coastline capture">
+    <figcaption><span>Reference capture · 1920×1080 · 19:16 nightfall</span><span>65.4% #29282c · 19.2% #172727</span></figcaption>
+  </figure>
+</template>
+
+<!-- 2. Palette -->
+<template id="palette" data-name="Palette · measured noon, dusk, night & panic swatches" data-w="720">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font: 500 14px/18px var(--taste-sans); letter-spacing: .02em; }
+    .wrap { padding: 24px 26px; }
+    .band-label { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--taste-ink-soft); margin: 14px 0 6px; }
+    .band-label:first-child { margin-top: 0; }
+    .strip { display: flex; height: 48px; border-radius: 3px; overflow: hidden; outline: 1px solid var(--taste-line); }
+    .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 14px; margin-top: 18px; }
+    .sw { display: flex; align-items: center; gap: 9px; }
+    .sw i { flex: 0 0 22px; height: 22px; border-radius: 2px; outline: 1px solid rgba(255,255,255,.16); }
+    .hex { font-weight: 600; font-size: 14px; color: var(--taste-ink); }
+    .role { font-size: 12px; color: var(--taste-ink-soft); line-height: 14px; }
+  </style>
+  <div class="wrap">
+    <div class="band-label">Night &amp; lighthouse share (source capture · 90% dark pixels)</div>
+    <div class="strip">
+      <div style="flex:65;background:#29282c"></div>
+      <div style="flex:19;background:#172727"></div>
+      <div style="flex:9;background:#423e3c"></div>
+      <div style="flex:3;background:#294240"></div>
+      <div style="flex:3;background:#3f6654"></div>
+      <div style="flex:1;background:#fafaef"></div>
+    </div>
+    <div class="band-label">Clear noon coast (8K render 5_ · sky, mist, sea, turf, basalt)</div>
+    <div class="strip">
+      <div style="flex:24;background:#4b8db0"></div>
+      <div style="flex:16;background:#bbc0c3"></div>
+      <div style="flex:22;background:#557e90"></div>
+      <div style="flex:10;background:#6596a7"></div>
+      <div style="flex:14;background:#7d5c3b"></div>
+      <div style="flex:14;background:#414141"></div>
+    </div>
+    <div class="band-label">Dusk, crimson sunset &amp; high-panic aberration</div>
+    <div class="strip">
+      <div style="flex:20;background:#664b44"></div>
+      <div style="flex:18;background:#8c8686"></div>
+      <div style="flex:18;background:#9d6043"></div>
+      <div style="flex:10;background:#fedda7"></div>
+      <div style="flex:18;background:#100e17"></div>
+      <div style="flex:10;background:#360c22"></div>
+      <div style="flex:6;background:#b34a58"></div>
+    </div>
+    <div class="keys">
+      <div class="sw"><i style="background:#29282c"></i><div><div class="hex">#29282c</div><div class="role">night sky &amp; fog · 65%</div></div></div>
+      <div class="sw"><i style="background:#172727"></i><div><div class="hex">#172727</div><div class="role">night sea · 19%</div></div></div>
+      <div class="sw"><i style="background:#3f6654"></i><div><div class="hex">#3f6654</div><div class="role">headlamp on water</div></div></div>
+      <div class="sw"><i style="background:#fafaef"></i><div><div class="hex">#fafaef</div><div class="role">beacon core · #fedda7 halo</div></div></div>
+      <div class="sw"><i style="background:#4b8db0"></i><div><div class="hex">#4b8db0</div><div class="role">noon zenith sky</div></div></div>
+      <div class="sw"><i style="background:#bbc0c3"></i><div><div class="hex">#bbc0c3</div><div class="role">noon horizon mist</div></div></div>
+      <div class="sw"><i style="background:#557e90"></i><div><div class="hex">#557e90</div><div class="role">noon sea (#6596a7 shoal)</div></div></div>
+      <div class="sw"><i style="background:#7d5c3b"></i><div><div class="hex">#7d5c3b</div><div class="role">ochre turf (no green)</div></div></div>
+      <div class="sw"><i style="background:#414141"></i><div><div class="hex">#414141</div><div class="role">basalt cliff (#2f2f2f night)</div></div></div>
+      <div class="sw"><i style="background:#664b44"></i><div><div class="hex">#664b44</div><div class="role">dusk plum zenith</div></div></div>
+      <div class="sw"><i style="background:#8c8686"></i><div><div class="hex">#8c8686</div><div class="role">dusk warm-grey fog</div></div></div>
+      <div class="sw"><i style="background:#b34a58"></i><div><div class="hex">#b34a58</div><div class="role">panic crimson (#360c22 mist)</div></div></div>
+    </div>
+  </div>
+</template>
+
+<!-- 3. Fonts -->
+<template id="fonts" data-name="Fonts · condensed gothic banners & weathered serif lore" data-w="580">
+  <style>
+    :host { display: block; background: #1d1b1e; color: var(--taste-ink); font-family: var(--taste-sans); }
+    .wrap { padding: 24px 26px; display: grid; gap: 20px; }
+    .fam { display: grid; grid-template-columns: 92px 1fr; gap: 6px 20px; align-items: end; padding-bottom: 16px; border-bottom: 1px solid var(--taste-line); }
+    .fam:last-child { border-bottom: 0; padding-bottom: 0; }
+    .aa { font-size: 74px; line-height: .82; font-weight: 700; letter-spacing: -.01em; color: var(--taste-ink); }
+    .serif .aa { font-family: var(--taste-serif); font-weight: 700; }
+    .set { font-size: 15px; line-height: 20px; color: var(--taste-ink-soft); letter-spacing: .03em; }
+    .serif .set { font-family: var(--taste-serif); letter-spacing: .01em; }
+    .uses { grid-column: 1 / -1; display: grid; gap: 6px; margin-top: 8px; }
+    .uses div { display: flex; justify-content: space-between; align-items: baseline; font-size: 18px; }
+    .uses span { font: 500 12px/16px var(--taste-sans); color: var(--taste-ink-soft); letter-spacing: .04em; }
+  </style>
+  <div class="wrap">
+    <div class="fam">
+      <div class="aa">Aa</div>
+      <div class="set">ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789 · BARLOW CONDENSED</div>
+      <div class="uses">
+        <div style="font-weight:700;text-transform:uppercase;letter-spacing:.05em">LANTERNFALL SOUND <span>700 · region arrival banner, uppercase</span></div>
+        <div style="font-weight:600">05:48 · Day 14 · North Reach <span>600 · sundial clock &amp; world markers</span></div>
+      </div>
+    </div>
+    <div class="fam serif">
+      <div class="aa">Aa</div>
+      <div class="set">ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz · Alegreya</div>
+      <div class="uses">
+        <div style="font-family:var(--taste-serif);font-weight:700">The Keeper’s Last Entry <span>700 · landmark &amp; journal titles</span></div>
+        <div style="font-family:var(--taste-serif);font-style:italic;font-weight:500;color:var(--taste-ink-soft)">“Keep the wick trimmed; the fog listens after dusk.” <span>500 italic · whispers &amp; notes</span></div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<!-- 4. Type scale -->
+<template id="type-scale" data-name="Type scale · arrival banner to diegetic buoy marker" data-w="680">
+  <style>
+    :host { display: block; background: #1d1b1e; color: var(--taste-ink); font-family: var(--taste-sans); }
+    .row { display: grid; grid-template-columns: 1fr 220px; align-items: baseline; gap: 20px; padding: 13px 26px; border-top: 1px solid var(--taste-line); }
+    .row:first-child { border-top: 0; padding-top: 22px; }
+    .row:last-child { padding-bottom: 22px; }
+    .meta { font: 500 12px/16px var(--taste-sans); color: var(--taste-ink-soft); letter-spacing: .04em; text-align: right; }
+  </style>
+  <div class="row">
+    <span style="font:700 32px/34px var(--taste-sans);letter-spacing:.06em;text-transform:uppercase">CINDER HEADLAND</span>
+    <span class="meta">region banner · 700 · 32/34 · +0.06em</span>
+  </div>
+  <div class="row">
+    <span style="font:700 24px/28px var(--taste-serif);letter-spacing:.01em">Northwatch Ruined Light</span>
+    <span class="meta">landmark title · 700 · 24/28 · +0.01em</span>
+  </div>
+  <div class="row">
+    <span style="font:600 19px/22px var(--taste-sans);letter-spacing:.03em">19:16 · Dusk Tide Rising</span>
+    <span class="meta">clock &amp; state · 600 · 19/22 · +0.03em</span>
+  </div>
+  <div class="row">
+    <span style="font:500 italic 16px/22px var(--taste-serif);color:var(--taste-ink-soft)">Something long turned beneath the hull.</span>
+    <span class="meta">whisper cue · 500i · 16/22 · 0</span>
+  </div>
+  <div class="row">
+    <span style="font:600 13px/16px var(--taste-sans);letter-spacing:.08em;text-transform:uppercase;color:#cbbba0">SLIPWAY · 42 M</span>
+    <span class="meta">world pin · 600 · 13/16 · +0.08em</span>
+  </div>
+</template>
+
+<!-- 5. Signature: Live animated low-poly coastal headland + sweeping lighthouse beam + time scrubber -->
+<template id="signature" data-name="Signature · faceted headland, sweeping beacon & fog-matched horizon" data-w="960" data-h="500">
+  <style>
+    :host { display: block; position: relative; width: 100%; height: 100%; background: #29282c; overflow: hidden; font-family: var(--taste-sans); }
+    canvas { display: block; width: 100%; height: 100%; }
+    .hud { position: absolute; left: 16px; right: 16px; bottom: 14px; display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
+    .pills { display: flex; gap: 6px; pointer-events: auto; background: rgba(14,12,14,.78); padding: 5px 7px; border: 1px solid rgba(232,220,192,.24); }
+    button { font: 600 13px/1 var(--taste-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--taste-ink-soft); background: transparent; border: 1px solid transparent; padding: 6px 10px; cursor: pointer; }
+    button[aria-pressed="true"] { color: #fafaef; background: #482320; border-color: rgba(250,250,239,.38); }
+    button:hover { color: #fafaef; }
+    button:focus-visible { outline: 2px solid #fedda7; outline-offset: 1px; }
+    .banner { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); padding: 5px 38px;
+              background: linear-gradient(90deg, transparent, rgba(5,5,7,.88) 22%, rgba(5,5,7,.88) 78%, transparent);
+              border-top: 1px solid rgba(232,220,192,.32); border-bottom: 1px solid rgba(232,220,192,.32);
+              color: #f5f2e6; font: 700 20px/24px var(--taste-sans); letter-spacing: .09em; text-transform: uppercase; pointer-events: none; }
+    @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+  </style>
+  <canvas></canvas>
+  <div class="banner">GLOAMREACH POINT</div>
+  <div class="hud">
+    <div class="pills" role="group" aria-label="Time of day preset">
+      <button type="button" data-mode="noon">12:00 Noon</button>
+      <button type="button" data-mode="dusk">18:15 Dusk</button>
+      <button type="button" data-mode="night" aria-pressed="true">21:40 Night</button>
+      <button type="button" data-mode="panic">01:15 Panic</button>
+    </div>
+    <div class="pills">
+      <button type="button" class="pause">Pause</button>
+    </div>
+  </div>
+</template>
+<script>
+taste.setup('signature', (root) => {
+  const cv = root.querySelector('canvas'), ctx = cv.getContext('2d')
+  const btns = [...root.querySelectorAll('button[data-mode]')], pauseBtn = root.querySelector('.pause')
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (reduced) pauseBtn.hidden = true
+
+  const MODES = {
+    noon:  { zen:'#4b8db0', fog:'#bbc0c3', seaNear:'#557e90', seaFar:'#96a7b1', shoal:'#6596a7', foam:'#e6e8dc', cliff:['#4a4a4a','#3d3d3d','#565656'], turf:'#7d5c3b', pine:'#35403a', cloud:'#dfded8', beam:0.06, lamp:0.15, panic:0 },
+    dusk:  { zen:'#664b44', fog:'#8c8686', seaNear:'#1c1b21', seaFar:'#6a6e71', shoal:'#3a4749', foam:'#cfc8be', cliff:['#4e4646','#3b3638','#5d5250'], turf:'#5f4938', pine:'#2e312e', cloud:'#81675d', beam:0.75, lamp:0.85, panic:0 },
+    night: { zen:'#29282c', fog:'#29282c', seaNear:'#172727', seaFar:'#222c2d', shoal:'#294240', foam:'#5b6e74', cliff:['#363638','#2a292c','#403e3f'], turf:'#2d2a26', pine:'#181b1a', cloud:'#222126', beam:1.0,  lamp:1.0,  panic:0 },
+    panic: { zen:'#26252a', fog:'#1b1720', seaNear:'#0f0d18', seaFar:'#201a24', shoal:'#2c1928', foam:'#88949a', cliff:['#292329','#1d1820','#332a31'], turf:'#241c22', pine:'#141117', cloud:'#1d1721', beam:0.55, lamp:0.9,  panic:1 }
+  }
+  let mode = 'night', paused = reduced, t = 1.1, raf = 0
+
+  btns.forEach((b) => b.addEventListener('click', () => {
+    mode = b.dataset.mode
+    btns.forEach((x) => x.setAttribute('aria-pressed', String(x === b)))
+    draw()
+  }))
+  pauseBtn.addEventListener('click', () => {
+    paused = !paused
+    pauseBtn.textContent = paused ? 'Play' : 'Pause'
+  })
+
+  function poly(pts, fill) {
+    ctx.beginPath()
+    pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
+    ctx.closePath()
+    ctx.fillStyle = fill
+    ctx.fill()
+  }
+
+  function draw() {
+    const w = cv.clientWidth || 960, h = cv.clientHeight || 500
+    const dpr = devicePixelRatio || 1
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr)
+    }
+    ctx.save()
+    ctx.scale(dpr, dpr)
+    const m = MODES[mode], hz = h * 0.56
+
+    // 1. Sky zenith -> fog horizon (exact rule: fog == horizon sky)
+    const sky = ctx.createLinearGradient(0, 0, 0, hz)
+    sky.addColorStop(0, m.zen)
+    sky.addColorStop(1, m.fog)
+    ctx.fillStyle = sky
+    ctx.fillRect(0, 0, w, hz + 2)
+
+    // 2. Faceted low-poly cloud bands
+    const clouds = [
+      [[0,hz*0.28],[w*0.18,hz*0.18],[w*0.34,hz*0.25],[w*0.26,hz*0.36],[w*0.06,hz*0.37]],
+      [[w*0.30,hz*0.16],[w*0.52,hz*0.09],[w*0.68,hz*0.20],[w*0.56,hz*0.30],[w*0.36,hz*0.27]],
+      [[w*0.66,hz*0.24],[w*0.86,hz*0.15],[w,hz*0.22],[w,hz*0.35],[w*0.74,hz*0.34]]
+    ]
+    ctx.globalAlpha = mode === 'noon' ? 0.72 : 0.42
+    clouds.forEach((c) => poly(c, m.cloud))
+    ctx.globalAlpha = 1
+
+    // 3. Distant silhouettes emerging from fog (no hard pop)
+    ctx.globalAlpha = 0.28
+    poly([[w*0.04,hz],[w*0.11,hz-32],[w*0.19,hz-18],[w*0.25,hz]], m.cliff[1])
+    poly([[w*0.33,hz],[w*0.39,hz-20],[w*0.46,hz]], m.cliff[1])
+    ctx.globalAlpha = 1
+
+    // 4. Sea plane: horizon fog -> deep slate-teal near camera
+    const sea = ctx.createLinearGradient(0, hz, 0, h)
+    sea.addColorStop(0, m.fog)
+    sea.addColorStop(0.18, m.seaFar)
+    sea.addColorStop(0.55, m.seaNear)
+    sea.addColorStop(1, m.seaNear)
+    ctx.fillStyle = sea
+    ctx.fillRect(0, hz, w, h - hz)
+
+    // 5. Shoal shelf around headland (soft submerged depth absorption, never a hard polygon)
+    const shoal = ctx.createRadialGradient(w * 0.68, hz + 52, 18, w * 0.68, hz + 52, 175)
+    shoal.addColorStop(0, m.shoal)
+    shoal.addColorStop(1, 'rgba(0,0,0,0)')
+    ctx.fillStyle = shoal
+    ctx.save()
+    ctx.translate(w * 0.68, hz + 52); ctx.scale(1.4, 0.34)
+    ctx.beginPath(); ctx.arc(0, 0, 155, 0, Math.PI * 2); ctx.fill()
+    ctx.restore()
+
+    // 6. Faceted headland cliff (right-centre) — flat-shaded facets, subtle vertical darken
+    const bx = w * 0.66, by = hz + 34
+    poly([[bx-150,by],[bx-112,by-84],[bx-46,by-112],[bx-20,by]], m.cliff[0])
+    poly([[bx-46,by-112],[bx+24,by-122],[bx+52,by-68],[bx-20,by]], m.cliff[2])
+    poly([[bx+24,by-122],[bx+98,by-96],[bx+145,by],[bx+52,by-68]], m.cliff[1])
+    poly([[bx-20,by],[bx+52,by-68],[bx+145,by]], m.cliff[0])
+    // Ochre turf cap
+    poly([[bx-96,by-86],[bx-46,by-114],[bx+26,by-124],[bx+82,by-98],[bx+18,by-96]], m.turf)
+
+    // 7. Stacked skewed low-poly pines
+    const pine = (px, py, s) => {
+      for (let i = 0; i < 3; i++) {
+        const y0 = py - i * 13 * s, w0 = (18 - i * 3.5) * s
+        poly([[px - w0, y0], [px + (i%2?2:-2), y0 - 20 * s], [px + w0, y0]], m.pine)
+      }
+    }
+    pine(bx - 76, by - 92, 1.05); pine(bx - 54, by - 104, 0.9); pine(bx + 56, by - 104, 1.0); pine(bx + 78, by - 94, 0.85)
+
+    // 8. Striped Lighthouse Tower on headland
+    const lx = bx - 8, ly = by - 118
+    const stripes = ['#6e2624','#d8d2c5','#6e2624','#d8d2c5','#6e2624']
+    stripes.forEach((col, i) => {
+      const y0 = ly - i * 15, y1 = y0 - 15, w0 = 17 - i * 0.9, w1 = 17 - (i + 1) * 0.9
+      poly([[lx - w0, y0], [lx + w0, y0], [lx + w1, y1], [lx - w1, y1]], mode === 'night' || mode === 'panic' ? (i%2 ? '#9a958b' : '#4a1b1b') : col)
+    })
+    // Lantern gallery & roof
+    poly([[lx-15,ly-75],[lx+15,ly-75],[lx+13,ly-80],[lx-13,ly-80]], '#2b2626')
+    ctx.fillStyle = m.beam > 0.2 ? '#fafaef' : '#cfd4d4'
+    ctx.fillRect(lx - 10, ly - 94, 20, 14)
+    poly([[lx-14,ly-94],[lx,ly-107],[lx+14,ly-94]], '#5a2221')
+
+    // 9. Sweeping volumetric beacon cone
+    if (m.beam > 0.1) {
+      const ang = Math.sin(t * 0.85) * 0.95
+      const reach = 420, spread = 56
+      const ex = lx + Math.cos(ang) * reach, ey = (ly - 87) + Math.sin(ang) * 48 + 40
+      const g = ctx.createLinearGradient(lx, ly - 87, ex, ey)
+      g.addColorStop(0, `rgba(250,250,239,${0.55 * m.beam})`)
+      g.addColorStop(0.25, `rgba(254,221,167,${0.26 * m.beam})`)
+      g.addColorStop(1, 'rgba(254,221,167,0)')
+      poly([[lx, ly - 91], [ex - spread, ey - spread * 0.55], [ex + spread, ey + spread * 0.55], [lx, ly - 83]], g)
+
+      const halo = ctx.createRadialGradient(lx, ly - 87, 3, lx, ly - 87, 54)
+      halo.addColorStop(0, `rgba(250,250,239,${0.95 * m.beam})`)
+      halo.addColorStop(0.4, `rgba(254,221,167,${0.38 * m.beam})`)
+      halo.addColorStop(1, 'rgba(254,221,167,0)')
+      ctx.fillStyle = halo
+      ctx.beginPath(); ctx.arc(lx, ly - 87, 54, 0, Math.PI * 2); ctx.fill()
+    }
+
+    // 10. Crisp 2-step shoreline foam ribbons around headland
+    ctx.strokeStyle = m.foam
+    ctx.lineWidth = 2.4
+    ctx.beginPath()
+    const bob = Math.sin(t * 1.9) * 2
+    ctx.moveTo(bx - 156, by + 3 + bob)
+    ctx.quadraticCurveTo(bx - 60, by + 11 - bob, bx + 18, by + 6 + bob)
+    ctx.quadraticCurveTo(bx + 92, by + 12 + bob, bx + 150, by + 3 - bob)
+    ctx.stroke()
+
+    // 11. Foreground trawler + lamp pool on water (attenuation-only teal pool #3f6654)
+    const sx = w * 0.34, sy = h * 0.74 + Math.sin(t * 2.1) * 2.2
+    if (m.lamp > 0.2) {
+      const pool = ctx.createRadialGradient(sx + 74, sy + 8, 6, sx + 96, sy + 12, 118)
+      pool.addColorStop(0, `rgba(92,152,126,${0.62 * m.lamp})`)
+      pool.addColorStop(0.55, `rgba(63,102,84,${0.34 * m.lamp})`)
+      pool.addColorStop(1, 'rgba(23,39,39,0)')
+      ctx.fillStyle = pool
+      ctx.save()
+      ctx.translate(sx + 84, sy + 12); ctx.scale(1.5, 0.44)
+      ctx.beginPath(); ctx.arc(0, 0, 95, 0, Math.PI * 2); ctx.fill()
+      ctx.restore()
+    }
+    // Wake rings
+    ctx.strokeStyle = m.foam
+    ctx.lineWidth = 2
+    ctx.globalAlpha = 0.75
+    for (let i = 0; i < 3; i++) {
+      const wx = sx - 36 - i * 26 - ((t * 18) % 26), wr = 12 + i * 7
+      ctx.beginPath(); ctx.ellipse(wx, sy + 15, wr, wr * 0.28, 0, 0.2, Math.PI - 0.2); ctx.stroke()
+    }
+    ctx.globalAlpha = 1
+    // Boat hull & wheelhouse (chunky low-poly silhouette)
+    poly([[sx-38,sy+4],[sx+42,sy+2],[sx+32,sy+17],[sx-30,sy+16]], '#542322')
+    poly([[sx-38,sy+1],[sx+42,sy-1],[sx+42,sy+4],[sx-38,sy+6]], '#bfb6a4')
+    poly([[sx-12,sy-24],[sx+16,sy-24],[sx+18,sy+2],[sx-14,sy+2]], mode === 'noon' ? '#dcd3c0' : '#9c927f')
+    poly([[sx-16,sy-28],[sx+21,sy-27],[sx+18,sy-23],[sx-14,sy-23]], '#5e2422')
+    // Cabin warm window
+    ctx.fillStyle = m.lamp > 0.2 ? '#fedda7' : '#526268'
+    ctx.fillRect(sx + 3, sy - 18, 10, 8)
+
+    // 12. Floating hazard buoy left
+    const ux = w * 0.14, uy = h * 0.68 + Math.cos(t * 2.3) * 1.8
+    poly([[ux-9,uy+5],[ux+9,uy+5],[ux+6,uy+9],[ux-6,uy+9]], '#7c2f2d')
+    poly([[ux-4,uy+5],[ux,uy-8],[ux+4,uy+5]], '#262528')
+    const bg = ctx.createRadialGradient(ux, uy - 10, 1, ux, uy - 10, 20)
+    bg.addColorStop(0, '#fafaef'); bg.addColorStop(0.4, 'rgba(254,221,167,.45)'); bg.addColorStop(1, 'rgba(254,221,167,0)')
+    ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(ux, uy - 10, 20, 0, Math.PI * 2); ctx.fill()
+
+    // 13. Panic overlay: crimson wisps, watching eyes in fog, heavy vignette
+    if (m.panic > 0) {
+      const wisp = ctx.createRadialGradient(sx - 30, sy - 10, 10, sx - 30, sy - 10, 170)
+      wisp.addColorStop(0, 'rgba(179,74,88,0.28)')
+      wisp.addColorStop(0.5, 'rgba(54,12,34,0.34)')
+      wisp.addColorStop(1, 'rgba(16,14,23,0)')
+      ctx.fillStyle = wisp; ctx.fillRect(0, 0, w, h)
+      // Watching eyes in the dark fog
+      ;[[w*0.48, hz+22], [w*0.53, hz+28], [w*0.21, hz+16]].forEach(([ex, ey]) => {
+        ctx.fillStyle = '#2bbdab'; ctx.fillRect(ex - 7, ey, 3, 2)
+        ctx.fillStyle = '#b34a58'; ctx.fillRect(ex + 5, ey, 3, 2)
+        poly([[ex-6,ey+1],[ex,ey-3],[ex+6,ey+1],[ex,ey+5]], '#d66879')
+        ctx.fillStyle = '#100e17'; ctx.fillRect(ex - 1, ey - 2, 2, 6)
+      })
+      const vig = ctx.createRadialGradient(w/2, h/2, h*0.24, w/2, h/2, w*0.62)
+      vig.addColorStop(0, 'rgba(16,14,23,0)'); vig.addColorStop(1, 'rgba(10,6,14,0.72)')
+      ctx.fillStyle = vig; ctx.fillRect(0, 0, w, h)
+    }
+    ctx.restore()
+  }
+
+  function loop() {
+    if (!paused) { t += 0.016; draw() }
+    raf = requestAnimationFrame(loop)
+  }
+  const ro = new ResizeObserver(draw)
+  ro.observe(cv)
+  draw()
+  if (!reduced) raf = requestAnimationFrame(loop)
+  return () => { cancelAnimationFrame(raf); ro.disconnect() }
+})
+</script>
+
+<!-- 6. Time-of-day atmosphere & fog-horizon lock -->
+<template id="atmosphere" data-name="Atmosphere · 5-keyframe sky-to-fog-to-sea lock" data-w="700">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font: 500 13px/16px var(--taste-sans); }
+    .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; padding: 22px; }
+    .col { border: 1px solid var(--taste-line); overflow: hidden; background: #18171a; }
+    .slice { height: 158px; display: flex; flex-direction: column; }
+    .sky { flex: 52; }
+    .sea { flex: 48; position: relative; }
+    .foam { position: absolute; left: 14%; right: 14%; top: 54%; height: 2px; border-radius: 2px; }
+    .cap { padding: 8px 9px; font-size: 12px; color: var(--taste-ink-soft); letter-spacing: .03em; }
+    .cap b { display: block; color: var(--taste-ink); font-size: 13px; letter-spacing: .05em; text-transform: uppercase; margin-bottom: 2px; }
+  </style>
+  <div class="grid">
+    <div class="col">
+      <div class="slice">
+        <div class="sky" style="background:linear-gradient(#477279,#c9af91)"></div>
+        <div class="sea" style="background:linear-gradient(#c9af91 0%,#3b4546 38%,#2d2b2d 100%)"><i class="foam" style="background:#e8d9c3"></i></div>
+      </div>
+      <div class="cap"><b>06:15 Dawn</b>#477279 → #c9af91</div>
+    </div>
+    <div class="col">
+      <div class="slice">
+        <div class="sky" style="background:linear-gradient(#4b8db0,#bbc0c3)"></div>
+        <div class="sea" style="background:linear-gradient(#bbc0c3 0%,#6596a7 28%,#557e90 100%)"><i class="foam" style="background:#e6e8dc"></i></div>
+      </div>
+      <div class="cap"><b>12:00 Noon</b>#4b8db0 → #bbc0c3</div>
+    </div>
+    <div class="col">
+      <div class="slice">
+        <div class="sky" style="background:linear-gradient(#9d6043,#fedda7)"></div>
+        <div class="sea" style="background:linear-gradient(#fedda7 0%,#4d3f36 34%,#3a382c 100%)"><i class="foam" style="background:#f0d2bc"></i></div>
+      </div>
+      <div class="cap"><b>17:45 Sunset</b>#9d6043 → #fedda7</div>
+    </div>
+    <div class="col">
+      <div class="slice">
+        <div class="sky" style="background:linear-gradient(#664b44,#8c8686)"></div>
+        <div class="sea" style="background:linear-gradient(#8c8686 0%,#45494b 30%,#1c1b21 100%)"><i class="foam" style="background:#cfc8be"></i></div>
+      </div>
+      <div class="cap"><b>18:40 Gloam</b>#664b44 → #8c8686</div>
+    </div>
+    <div class="col">
+      <div class="slice">
+        <div class="sky" style="background:linear-gradient(#29282c,#29282c)"></div>
+        <div class="sea" style="background:linear-gradient(#29282c 0%,#1d2a2a 28%,#172727 100%)"><i class="foam" style="background:#5b6e74"></i></div>
+      </div>
+      <div class="cap"><b>22:00 Night</b>#29282c → #172727</div>
+    </div>
+  </div>
+</template>
+
+<!-- 7. Material & lighting response: flattened facets vs lamp attenuation -->
+<template id="facets" data-name="Materials · flattened facet shading (0.32) & N·L-free lamp pool" data-w="620" data-h="250">
+  <style>
+    :host { display: block; width: 100%; height: 100%; background: #232226; }
+    canvas { display: block; width: 100%; height: 100%; }
+  </style>
+  <canvas></canvas>
+</template>
+<script>
+taste.setup('facets', (root) => {
+  const cv = root.querySelector('canvas'), ctx = cv.getContext('2d')
+  const poly = (pts, f) => { ctx.beginPath(); pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y)); ctx.closePath(); ctx.fillStyle = f; ctx.fill() }
+  function draw() {
+    const w = cv.clientWidth || 620, h = cv.clientHeight || 250, dpr = devicePixelRatio || 1
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr)
+    ctx.save(); ctx.scale(dpr, dpr)
+    // Left half: noon rock + ochre turf cap (crisp facets, low contrast value steps)
+    ctx.fillStyle = '#557e90'; ctx.fillRect(0, 0, w * 0.5, h)
+    ctx.fillStyle = '#bbc0c3'; ctx.fillRect(0, 0, w * 0.5, h * 0.36)
+    const lx = w * 0.25, ly = h * 0.78
+    poly([[lx-92,ly],[lx-68,ly-82],[lx-12,ly-102],[lx-18,ly]], '#494949')
+    poly([[lx-12,ly-102],[lx+48,ly-94],[lx+30,ly],[lx-18,ly]], '#3f3f3f')
+    poly([[lx+48,ly-94],[lx+88,ly-52],[lx+92,ly],[lx+30,ly]], '#343434')
+    poly([[lx-68,ly-82],[lx-12,ly-104],[lx+48,ly-94],[lx+14,ly-78]], '#7d5c3b')
+    ctx.strokeStyle = '#e6e8dc'; ctx.lineWidth = 2.5
+    ctx.beginPath(); ctx.moveTo(lx-100,ly+4); ctx.quadraticCurveTo(lx,ly+13,lx+98,ly+3); ctx.stroke()
+
+    // Right half: night water + lamp attenuation bubble (even lift across facets, no specular)
+    ctx.fillStyle = '#172727'; ctx.fillRect(w * 0.5, 0, w * 0.5, h)
+    ctx.fillStyle = '#29282c'; ctx.fillRect(w * 0.5, 0, w * 0.5, h * 0.36)
+    const rx = w * 0.76, ry = h * 0.76
+    const pool = ctx.createRadialGradient(rx - 34, ry - 18, 6, rx - 34, ry - 18, 110)
+    pool.addColorStop(0, 'rgba(92,158,130,0.68)'); pool.addColorStop(0.55, 'rgba(43,92,78,0.32)'); pool.addColorStop(1, 'rgba(23,39,39,0)')
+    ctx.fillStyle = pool; ctx.fillRect(w * 0.5, h * 0.36, w * 0.5, h * 0.64)
+    poly([[rx-48,ry],[rx-32,ry-68],[rx+14,ry-74],[rx+6,ry]], '#4c5752')
+    poly([[rx+14,ry-74],[rx+62,ry-48],[rx+68,ry],[rx+6,ry]], '#323638')
+    const lamp = ctx.createRadialGradient(rx - 52, ry - 32, 2, rx - 52, ry - 32, 26)
+    lamp.addColorStop(0, '#fafaef'); lamp.addColorStop(0.45, 'rgba(254,221,167,.5)'); lamp.addColorStop(1, 'rgba(254,221,167,0)')
+    ctx.fillStyle = lamp; ctx.beginPath(); ctx.arc(rx - 52, ry - 32, 26, 0, Math.PI * 2); ctx.fill()
+    ctx.restore()
+  }
+  const ro = new ResizeObserver(draw); ro.observe(cv); draw()
+  return () => ro.disconnect()
+})
+</script>
+
+<!-- 8. Water depth & shoreline foam anatomy -->
+<template id="water" data-name="Water · shoal-to-abyss ramp, chunky foam & bioluminescent riffle" data-w="620" data-h="220">
+  <style>
+    :host { display: block; width: 100%; height: 100%; background: #172727; }
+    canvas { display: block; width: 100%; height: 100%; }
+  </style>
+  <canvas></canvas>
+</template>
+<script>
+taste.setup('water', (root) => {
+  const cv = root.querySelector('canvas'), ctx = cv.getContext('2d')
+  function draw() {
+    const w = cv.clientWidth || 620, h = cv.clientHeight || 220, dpr = devicePixelRatio || 1
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr)
+    ctx.save(); ctx.scale(dpr, dpr)
+    // Depth gradient left (sand shoal) -> centre (coastal teal) -> right (trench abyss)
+    const g = ctx.createLinearGradient(0, 0, w, 0)
+    g.addColorStop(0, '#8e8577')
+    g.addColorStop(0.14, '#6596a7')
+    g.addColorStop(0.42, '#557e90')
+    g.addColorStop(0.72, '#1d2a2a')
+    g.addColorStop(1, '#0d1416')
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h)
+
+    // Submerged rock silhouette fading naturally into depth absorption
+    ctx.fillStyle = 'rgba(22,38,40,0.55)'
+    ctx.beginPath(); ctx.moveTo(w*0.54,h*0.72); ctx.lineTo(w*0.63,h*0.36); ctx.lineTo(w*0.74,h*0.64); ctx.closePath(); ctx.fill()
+
+    // Stylised 2-band shoreline foam on left
+    ctx.fillStyle = '#e6e8dc'
+    for (let y = 14; y < h - 10; y += 26) {
+      ctx.fillRect(w * 0.12 + (y % 52 === 14 ? 0 : 5), y, 7, 17)
+      ctx.fillRect(w * 0.16 + (y % 52 === 14 ? 4 : -2), y + 5, 4, 12)
+    }
+
+    // Disturbed fishing spot / night bioluminescent flecks on right (#2bbdab)
+    const spots = [[0.82,0.34],[0.85,0.48],[0.88,0.39],[0.79,0.52],[0.91,0.58],[0.84,0.64]]
+    spots.forEach(([fx, fy]) => {
+      ctx.fillStyle = '#2bbdab'
+      ctx.fillRect(w * fx, h * fy, 6, 3)
+      ctx.fillStyle = 'rgba(43,189,171,0.25)'
+      ctx.beginPath(); ctx.arc(w * fx + 3, h * fy + 1, 11, 0, Math.PI * 2); ctx.fill()
+    })
+    ctx.restore()
+  }
+  const ro = new ResizeObserver(draw); ro.observe(cv); draw()
+  return () => ro.disconnect()
+})
+</script>
+
+<!-- 9. Application: Carrying the taste onto EDEN's signature gameplay — carved cliff harbour + player-built stone lighthouse -->
+<template id="application" data-name="Application · player-carved cliff slipway & modular stone beacon" data-w="640" data-h="360">
+  <style>
+    :host { display: block; position: relative; width: 100%; height: 100%; background: #29282c; font-family: var(--taste-sans); }
+    canvas { display: block; width: 100%; height: 100%; }
+    .pin { position: absolute; left: 22px; top: 18px; padding: 5px 12px; background: rgba(10,10,12,.84);
+           border-top: 1px solid rgba(232,220,192,.3); border-bottom: 1px solid rgba(232,220,192,.3);
+           color: var(--taste-ink); font: 600 13px/16px var(--taste-sans); letter-spacing: .07em; text-transform: uppercase; }
+    .pin span { color: #fedda7; margin-left: 8px; }
+  </style>
+  <canvas></canvas>
+  <div class="pin">OUTPOST · SAFE RADIUS 64 M <span>OIL 84%</span></div>
+</template>
+<script>
+taste.setup('application', (root) => {
+  const cv = root.querySelector('canvas'), ctx = cv.getContext('2d')
+  const poly = (pts, f, s) => {
+    ctx.beginPath(); pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y)); ctx.closePath()
+    ctx.fillStyle = f; ctx.fill()
+    if (s) { ctx.strokeStyle = s; ctx.lineWidth = 1; ctx.stroke() }
+  }
+  function draw() {
+    const w = cv.clientWidth || 640, h = cv.clientHeight || 360, dpr = devicePixelRatio || 1
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr)
+    ctx.save(); ctx.scale(dpr, dpr)
+    const hz = h * 0.46
+    // Gloaming sky -> fog-locked sea
+    const sky = ctx.createLinearGradient(0, 0, 0, hz)
+    sky.addColorStop(0, '#4e3c3c'); sky.addColorStop(1, '#6f6b6c')
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, w, hz + 2)
+    const sea = ctx.createLinearGradient(0, hz, 0, h)
+    sea.addColorStop(0, '#6f6b6c'); sea.addColorStop(0.26, '#2b393a'); sea.addColorStop(1, '#172727')
+    ctx.fillStyle = sea; ctx.fillRect(0, hz, w, h - hz)
+
+    // Smooth surface-nets terrain with a carved concave harbour cove on the left
+    poly([[40,h*0.72],[88,h*0.44],[190,h*0.38],[236,h*0.62],[152,h*0.66]], '#434143')
+    poly([[190,h*0.38],[350,h*0.33],[440,h*0.48],[478,h*0.76],[236,h*0.62]], '#363538')
+    // Carved digging scoop faces (warmer exposed earth/rock facets)
+    poly([[138,h*0.66],[186,h*0.48],[248,h*0.50],[232,h*0.68]], '#564c45')
+    poly([[88,h*0.44],[190,h*0.38],[350,h*0.33],[274,h*0.43]], '#69533c')
+
+    // Grid-snapped timber dock + Boat Slip built into the carved cove (1m / 0.5m modular pieces)
+    poly([[120,h*0.69],[276,h*0.69],[266,h*0.74],[110,h*0.74]], '#6a5341', 'rgba(20,18,18,.45)')
+    for (let x = 128; x <= 260; x += 32) ctx.fillStyle = '#3b2e25', ctx.fillRect(x, h * 0.68, 6, 28)
+
+    // Grid-snapped Stone Hut + Player-Built Cobble Lighthouse Tower (>=12m core rule)
+    // Hut
+    poly([[212,h*0.48],[274,h*0.48],[274,h*0.64],[212,h*0.64]], '#7c756c', 'rgba(24,22,22,.4)')
+    poly([[206,h*0.48],[243,h*0.39],[280,h*0.48]], '#522827')
+    ctx.fillStyle = '#fedda7'; ctx.fillRect(236, h * 0.54, 12, 11)
+
+    // Player-built modular cut-stone tower courses
+    const tx = 332, ty = h * 0.44
+    for (let r = 0; r < 6; r++) {
+      const y = ty - r * 16, cw = 22 - r * 0.8
+      poly([[tx - cw, y], [tx + cw, y], [tx + cw, y - 16], [tx - cw, y - 16]], r % 2 ? '#6d675f' : '#5e5953', 'rgba(24,22,22,.45)')
+    }
+    // Crafted Lighthouse Lantern Core on top + fog-thinning beam
+    ctx.fillStyle = '#fafaef'; ctx.fillRect(tx - 13, ty - 110, 26, 14)
+    poly([[tx-18,ty-110],[tx,ty-123],[tx+18,ty-110]], '#3b3d40')
+
+    const beam = ctx.createLinearGradient(tx, ty - 103, w, ty - 40)
+    beam.addColorStop(0, 'rgba(250,250,239,0.62)')
+    beam.addColorStop(0.35, 'rgba(254,221,167,0.25)')
+    beam.addColorStop(1, 'rgba(254,221,167,0)')
+    poly([[tx, ty - 108], [w, ty - 95], [w, ty + 18], [tx, ty - 98]], beam)
+
+    // Dock lantern pool on water
+    const pool = ctx.createRadialGradient(122, h * 0.72, 4, 122, h * 0.76, 86)
+    pool.addColorStop(0, 'rgba(92,158,130,0.58)'); pool.addColorStop(1, 'rgba(23,39,39,0)')
+    ctx.fillStyle = pool; ctx.fillRect(36, h * 0.66, 180, 96)
+    ctx.fillStyle = '#fafaef'; ctx.fillRect(120, h * 0.63, 5, 7)
+
+    // Foam ribbon
+    ctx.strokeStyle = '#c9cbc2'; ctx.lineWidth = 2
+    ctx.beginPath(); ctx.moveTo(34, h * 0.73); ctx.quadraticCurveTo(110, h * 0.78, 290, h * 0.76); ctx.quadraticCurveTo(400, h * 0.80, 488, h * 0.77); ctx.stroke()
+    ctx.restore()
+  }
+  const ro = new ResizeObserver(draw); ro.observe(cv); draw()
+  return () => ro.disconnect()
+})
+</script>
+</body>
+</html>

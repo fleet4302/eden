@@ -1,0 +1,36 @@
+import { CONFIG } from '../data/config';
+
+/** Parsed URL params: ?seed=123&shot=3&time=0.8&debug=1&nofog=1&perf=0 (03 §11). */
+export interface UrlParams {
+  seed: number;
+  shot: number | null;
+  time: number | null; // 0..1 time of day (used from M2)
+  debug: boolean;
+  nofog: boolean;
+  perf: boolean | null; // null = use settings
+}
+
+function num(v: string | null): number | null {
+  if (v === null || v.trim() === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+function bool(v: string | null): boolean | null {
+  if (v === null) return null;
+  return v === '' || v === '1' || v === 'true';
+}
+
+export function parseParams(search: string): UrlParams {
+  const p = new URLSearchParams(search);
+  const shot = num(p.get('shot'));
+  const time = num(p.get('time'));
+  return {
+    seed: Math.trunc(num(p.get('seed')) ?? CONFIG.defaultSeed),
+    shot: shot === null ? null : Math.trunc(shot),
+    time: time === null ? null : Math.min(1, Math.max(0, time)),
+    debug: bool(p.get('debug')) ?? false,
+    nofog: bool(p.get('nofog')) ?? false,
+    perf: bool(p.get('perf')),
+  };
+}
