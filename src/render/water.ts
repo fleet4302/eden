@@ -33,8 +33,10 @@ const vertexShader = /* glsl */ `
   uniform float uGridHalf;
   varying vec3 vWorldPos;
   varying float vCalm;
+  varying vec2 vFlow;
   ${wavesGlsl()}
   void main() {
+    vFlow = vec2(0.0);
     vec4 wp = modelMatrix * vec4(position, 1.0);
     // 'wavy' is 1 on the fine grid and 0 on the flat skirt that reaches the horizon.
     float edge = max(abs(position.x), abs(position.z)) / uGridHalf;
@@ -67,6 +69,7 @@ const fragmentShader = /* glsl */ `
   uniform float uSaturation;
   varying vec3 vWorldPos;
   varying float vCalm;
+  varying vec2 vFlow;
   ${EDEN_FOG_GLSL}
   ${EDEN_POINT_LIGHTS_GLSL}
 
@@ -114,6 +117,18 @@ const fragmentShader = /* glsl */ `
     float nearFade = smoothstep(4.0, 12.0, camD) * (1.0 - smoothstep(30.0, 80.0, camD));
     col = mix(col, mix(col, uFoam, 0.1), streak * nearFade * vCalm);
 
+    // Rivers: dashes that travel with the current, and white water where the surface is steep.
+    float flowSpeed = length(vFlow);
+    if (flowSpeed > 0.01) {
+      vec2 fd = vFlow / flowSpeed;
+      vec2 q = vec2(dot(vWorldPos.xz, fd), dot(vWorldPos.xz, vec2(-fd.y, fd.x)));
+      float dash = step(0.87, vnoise(vec2(q.x * 0.3 - uTime * flowSpeed * 0.3, q.y * 1.7)));
+      col = mix(col, uFoam, dash * 0.16 * min(flowSpeed, 2.0) * (1.0 - smoothstep(40.0, 110.0, camD)));
+      float steep = 1.0 - smoothstep(0.55, 0.93, N.y);
+      float churn = step(0.35, vnoise(vec2(q.x * 0.9 - uTime * flowSpeed * 0.9, q.y * 2.3)));
+      col = mix(col, uFoam, steep * (0.55 + 0.45 * churn));
+    }
+
     // Far water leans to the horizon colour (fresnel-like), then real fog finishes the job.
     float grazing = pow(1.0 - max(-V.y, 0.0), 5.0);
     col = mix(col, uFogColor, grazing * 0.35);
@@ -138,6 +153,21 @@ const fragmentShader = /* glsl */ `
     alpha = mix(alpha, 1.0, edenFogAmount(vWorldPos));
     gl_FragColor = vec4(col, alpha);
     #include <colorspace_fragment>
+  }
+`;
+
+/** Rivers and lakes: a still, sloping sheet built by the workers; same colours as the sea. */
+const inlandVertexShader = /* glsl */ `
+  attribute vec2 flow;
+  varying vec3 vWorldPos;
+  varying float vCalm;
+  varying vec2 vFlow;
+  void main() {
+    vec4 wp = modelMatrix * vec4(position, 1.0);
+    vWorldPos = wp.xyz;
+    vCalm = 0.3;
+    vFlow = flow;
+    gl_Position = projectionMatrix * viewMatrix * wp;
   }
 `;
 
@@ -213,6 +243,18 @@ export class Water {
     this.mesh.renderOrder = 10;
     this.mesh.name = 'water';
     this.setDetail(192);
+  }
+
+  /** Material for worker-built river and lake surfaces. Shares every uniform with the sea. */
+  createInlandMaterial(): ShaderMaterial {
+    return new ShaderMaterial({
+      name: 'EdenInlandWater',
+      vertexShader: inlandVertexShader,
+      fragmentShader,
+      uniforms: this.uniforms,
+      transparent: true,
+      depthWrite: false,
+    });
   }
 
   /** Grid cells per side. The grid always spans about 307 m. */

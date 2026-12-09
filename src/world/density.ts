@@ -3,6 +3,7 @@ import { TerrainMat, type TerrainMatId } from '../data/terrain';
 import { BEACH_SPLINE, CLIFF_SPLINE, GEN, MOUNTAIN_SPLINE, SNOW_LINE, STEEP_SLOPE } from './biomes';
 import { CHUNK_SIZE, PAD_LO, SAMPLES } from './coords';
 import { Simplex, smoothstep, spline } from './noise';
+import { NO_WATER, RiverNet, type RiverSample } from './rivers';
 
 /** Density is clamped to ±this (metres) for storage/quantisation (04 §2). */
 export const DENSITY_CLAMP = 8;
@@ -24,6 +25,26 @@ export interface Climate {
   /** 0..1 how cliff-like the nearby coast is. */
   cliffiness: number;
   height: number;
+  /** Inland water surface height (river or lake), or NO_WATER. */
+  water: number;
+  /** Flow velocity of that water (m/s). */
+  flowX: number;
+  flowZ: number;
+}
+
+function blankClimate(): Climate {
+  return {
+    continentalness: 0,
+    erosion: 0,
+    ridges: 0,
+    temperature: 0,
+    humidity: 0,
+    cliffiness: 0,
+    height: 0,
+    water: NO_WATER,
+    flowX: 0,
+    flowZ: 0,
+  };
 }
 
 /** Cached 2D fields for one chunk column footprint (34×34 samples, index = x + 34·z). */
@@ -39,6 +60,12 @@ export interface ColumnData {
   humidity: Float32Array;
   /** Noise in -1..1 that breaks up material borders so they follow a natural line. */
   border: Float32Array;
+  /** Inland water surface height per sample (NO_WATER where dry), and its flow (m/s). */
+  water: Float32Array;
+  flowX: Float32Array;
+  flowZ: Float32Array;
+  /** True when any sample of the column has inland water. */
+  hasWater: boolean;
   hMin: number;
   hMax: number;
   maskMax: number;
@@ -87,15 +114,11 @@ export class WorldGen {
   private readonly nIslands: Simplex;
   private readonly nBorder: Simplex;
   private readonly heightScratch = new Float32Array(HN * HN);
-  private readonly climate: Climate = {
-    continentalness: 0,
-    erosion: 0,
-    ridges: 0,
-    temperature: 0,
-    humidity: 0,
-    cliffiness: 0,
-    height: 0,
-  };
+  private readonly climate = blankClimate();
+  /** Separate scratch for the river system's own ground lookups. */
+  private readonly riverClimate = blankClimate();
+  private readonly riverSample: RiverSample = { delta: 0, water: NO_WATER, flowX: 0, flowZ: 0 };
+  readonly rivers: RiverNet;
 
   constructor(readonly seed: number) {
     const s = (id: number) => new Simplex(hash32(seed, id));
@@ -115,6 +138,7 @@ export class WorldGen {
     this.nOpenSea = s(FIELD2.openSea);
     this.nIslands = s(FIELD2.islands);
     this.nBorder = s(FIELD2.border);
+    this.rivers = new RiverNet(seed, (x, z) => this.baseClimate(x, z, this.riverClimate).height);
   }
 
   /** < 0 ocean, > 0 land. Domain-warped fBm (04 §1). */
@@ -144,7 +168,19 @@ export class WorldGen {
 
   /** All 2D fields at a point. Returns a shared object: copy what you need. */
   sampleClimate(x: number, z: number): Climate {
-    const out = this.climate;
+    const out = this.baseClimate(x, z, this.climate);
+    // Rivers and lakes carve their channels and valleys into the generated ground.
+    const r = this.riverSample;
+    this.rivers.sample(x, z, out.height, r);
+    out.height = Math.max(GEN.floor, out.height + r.delta);
+    out.water = r.water;
+    out.flowX = r.flowX;
+    out.flowZ = r.flowZ;
+    return out;
+  }
+
+  /** The generated fields before rivers and lakes are carved in. */
+  private baseClimate(x: number, z: number, out: Climate): Climate {
     const c = this.continentalness(x, z);
     const e =
       this.nErosion.fbm2(x / GEN.erosion.wavelength, z / GEN.erosion.wavelength, 4) *
@@ -260,6 +296,10 @@ export class WorldGen {
       temperature: new Float32Array(N2),
       humidity: new Float32Array(N2),
       border: new Float32Array(N2),
+      water: new Float32Array(N2),
+      flowX: new Float32Array(N2),
+      flowZ: new Float32Array(N2),
+      hasWater: false,
       hMin: Infinity,
       hMax: -Infinity,
       maskMax: 0,
@@ -274,6 +314,10 @@ export class WorldGen {
           col.continentalness[k] = cl.continentalness;
           col.temperature[k] = cl.temperature;
           col.humidity[k] = cl.humidity;
+          col.water[k] = cl.water;
+          col.flowX[k] = cl.flowX;
+          col.flowZ[k] = cl.flowZ;
+          if (cl.water !== NO_WATER) col.hasWater = true;
           const bx = x0 + i - 1;
           const bz = z0 + j - 1;
           col.border[k] =
@@ -355,6 +399,13 @@ export class WorldGen {
     }
     if (depth > 4) return TerrainMat.Rock;
     if (h < -52) return TerrainMat.Basalt;
+    // River and lake beds: shingle, or mud in warm wet country.
+    if (col.water[c]! > col.height[c]!) {
+      if (depth > 1.5) return TerrainMat.Rock;
+      return col.temperature[c]! > 0.1 && col.humidity[c]! > 0.15
+        ? TerrainMat.Mud
+        : TerrainMat.Sand;
+    }
     if (col.height[c]! < -0.6) return depth > 2 ? TerrainMat.Rock : TerrainMat.Sand;
     if (h + n * 7 > SNOW_LINE) return TerrainMat.Snow;
     const temp = col.temperature[c]! + n * 0.04;

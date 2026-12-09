@@ -1,4 +1,4 @@
-import { CHUNK_SIZE, PAD_LO, SAMPLES, columnKey } from './coords';
+import { CHUNK_SIZE, PAD_LO, SAMPLES, SEA_LEVEL, columnKey } from './coords';
 import { WorldGen, type ColumnData } from './density';
 import type { BaseWorld } from './edits';
 
@@ -45,6 +45,17 @@ export class GeneratedWorld implements BaseWorld {
       z - cz * CHUNK_SIZE + PAD_LO,
       y,
     );
+  }
+
+  /**
+   * Water at a point: the surface height (sea level, or a river or lake above it) and how fast
+   * it flows. Writes into `out`.
+   */
+  water(x: number, z: number, out: { level: number; flowX: number; flowZ: number }): void {
+    const c = this.gen.sampleClimate(x, z);
+    out.level = Math.max(SEA_LEVEL, c.water);
+    out.flowX = c.flowX;
+    out.flowZ = c.flowZ;
   }
 
   material(x: number, y: number, z: number): number {

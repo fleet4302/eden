@@ -8,7 +8,7 @@ import {
   type Object3D,
 } from 'three';
 import type { WorkerPool } from '../workers/pool';
-import type { ChunkMeshData, ColumnResponse } from '../workers/protocol';
+import type { ChunkMeshData, ColumnResponse, WaterMeshData } from '../workers/protocol';
 import { CHUNK_SIZE, columnKey, worldToChunk } from './coords';
 import type { EditStore, PaddedEdit } from './edits';
 
@@ -20,6 +20,8 @@ interface Column {
   meshes: Map<number, Mesh>;
   /** Vertical chunks whose mesh is out of date because of a terrain edit. */
   dirty: Set<number>;
+  /** Surface of this column's rivers and lakes, if it has any. */
+  water: Mesh | null;
   /** An edit remesh job is in flight for this column. */
   remeshing: boolean;
 }
@@ -76,6 +78,8 @@ export class ChunkManager {
     private readonly onShore?: (cx: number, cz: number, heights: Float32Array) => void,
     /** Player terrain edits, applied on top of the generated world when meshing. */
     private readonly edits?: EditStore,
+    /** Where inland water surfaces go and what they are drawn with. */
+    private readonly water?: { parent: Object3D; material: Material },
   ) {}
 
   setRadius(r: number): void {
@@ -120,6 +124,7 @@ export class ChunkManager {
           state: 'queued',
           meshes: new Map(),
           dirty: new Set(),
+          water: null,
           remeshing: false,
         };
         this.columns.set(key, col);
@@ -197,6 +202,7 @@ export class ChunkManager {
       if (!col || col.state !== 'pending') continue;
       for (const data of res.chunks) col.meshes.set(data.cy, this.buildMesh(res.cx, res.cz, data));
       if (res.shore) this.onShore?.(res.cx, res.cz, res.shore);
+      if (res.water && this.water) col.water = this.buildWater(res.cx, res.cz, res.water);
       col.state = 'ready';
       // Edited while the job was in flight: bring it up to date straight away.
       this.startRemesh(col);
@@ -236,9 +242,33 @@ export class ChunkManager {
     mesh.geometry.dispose();
   }
 
+  private buildWater(cx: number, cz: number, d: WaterMeshData): Mesh {
+    const geo = new BufferGeometry();
+    geo.setAttribute('position', new BufferAttribute(d.positions, 3));
+    geo.setAttribute('flow', new BufferAttribute(d.flow, 2));
+    const half = CHUNK_SIZE / 2;
+    geo.boundingSphere = new Sphere(
+      new Vector3(half, (d.minY + d.maxY) / 2, half),
+      Math.hypot(half, (d.maxY - d.minY) / 2, half),
+    );
+    const mesh = new Mesh(geo, this.water!.material);
+    mesh.position.set(cx * CHUNK_SIZE, 0, cz * CHUNK_SIZE);
+    mesh.matrixAutoUpdate = false;
+    mesh.updateMatrix();
+    mesh.renderOrder = 11;
+    mesh.name = `water ${cx},${cz}`;
+    this.water!.parent.add(mesh);
+    return mesh;
+  }
+
   private disposeColumn(col: Column): void {
     for (const mesh of col.meshes.values()) this.disposeMesh(mesh);
     col.meshes.clear();
+    if (col.water) {
+      this.water?.parent.remove(col.water);
+      col.water.geometry.dispose();
+      col.water = null;
+    }
   }
 
   /**

@@ -41,6 +41,16 @@ export interface ChunkMeshData {
   maxY: number;
 }
 
+/** Surface of the rivers and lakes in one column (non-indexed triangles, column-local x/z). */
+export interface WaterMeshData {
+  positions: Float32Array;
+  /** Flow velocity (m/s), 2 floats per vertex. */
+  flow: Float32Array;
+  vertexCount: number;
+  minY: number;
+  maxY: number;
+}
+
 export interface ColumnResponse {
   type: 'column';
   id: number;
@@ -49,6 +59,8 @@ export interface ColumnResponse {
   chunks: ChunkMeshData[];
   /** Coarse terrain heights (8×8, 4 m cells) for the shore map; present on full-column jobs. */
   shore?: Float32Array;
+  /** Inland water surface; present on full-column jobs that have any. */
+  water?: WaterMeshData;
   /** Worker-side time for the whole column job (ms). */
   ms: number;
 }
@@ -57,6 +69,8 @@ export interface ProbeResponse {
   type: 'probe';
   id: number;
   heights: Float64Array;
+  /** 1 where the point is under a river or lake, else 0. */
+  wet: Uint8Array;
 }
 
 export interface SitesResponse {

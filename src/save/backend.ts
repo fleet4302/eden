@@ -1,3 +1,4 @@
+import { CONFIG } from '../data/config';
 import type { ChunkEdit } from '../world/edits';
 
 export const SAVE_VERSION = 1;
@@ -53,7 +54,7 @@ export class MemoryBackend implements SaveBackend {
   }
 }
 
-const DB_NAME = 'eden-save';
+const DB_NAME = `eden-save-w${CONFIG.worldVersion}`;
 const META = 'meta';
 const CHUNKS = 'chunks';
 

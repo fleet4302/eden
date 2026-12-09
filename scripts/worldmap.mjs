@@ -66,7 +66,9 @@ try {
     for (let i = 0; i < n; i++) {
       const x = centreX + (i - n / 2) * step;
       const z = centreZ + (j - n / 2) * step;
-      const h = gen.height(x, z);
+      const cl = gen.sampleClimate(x, z);
+      const h = cl.height;
+      const inland = cl.water > -1e8 && cl.water > 0.04;
       hMax = Math.max(hMax, h);
       hMin = Math.min(hMin, h);
       let c;
@@ -74,6 +76,8 @@ try {
       else if (h < 3.5) c = [190, 176, 140];
       else if (h < 120) c = lerp([125, 100, 62], [70, 66, 70], (h - 4) / 110);
       else c = [225, 228, 222];
+      // Rivers (bright) and lakes (mid blue) are drawn over the land.
+      if (inland) c = cl.flowX !== 0 || cl.flowZ !== 0 ? [70, 190, 235] : [40, 120, 200];
       if (h >= 0) {
         land++;
         row[i] = 1;

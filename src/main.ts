@@ -1,5 +1,5 @@
 import './ui/styles.css';
-import { CapsuleGeometry, Color, Mesh, Vector3, type ShaderMaterial } from 'three';
+import { CapsuleGeometry, Color, Group, Mesh, Vector3, type ShaderMaterial } from 'three';
 import { CONFIG } from './data/config';
 import { PLAYER } from './data/player';
 import { PALETTE } from './data/palette';
@@ -89,6 +89,11 @@ async function boot(): Promise<void> {
   const pool = new WorkerPool();
   const shore = new ShoreMap();
   const terrainMaterial: ShaderMaterial = createTerrainMaterial();
+  const water = new Water(shore.texture);
+  /** Rivers and lakes: one worker-built surface per column, all in this group. */
+  const inlandWater = new Group();
+  inlandWater.name = 'inland water';
+  const inlandMaterial = water.createInlandMaterial();
   // Shots and the fly test always show the untouched generated world, with no player or saves.
   const playing = !shot && params.fly === null;
   const edits = new EditStore();
@@ -100,15 +105,15 @@ async function boot(): Promise<void> {
     settings.get().renderDistance,
     (cx, cz, h) => shore.writeColumn(cx, cz, h),
     edits,
+    { parent: inlandWater, material: inlandMaterial },
   );
 
   // --- Atmosphere --------------------------------------------------------------------
   const sky = new Sky();
-  const water = new Water(shore.texture);
   const sun = new SunShadow(scene);
   const lights = new PointLightPool();
   const tod = new TimeOfDay(sky, water);
-  scene.add(sky.mesh, water.mesh);
+  scene.add(sky.mesh, water.mesh, inlandWater);
   if (params.time !== null) {
     tod.setTime(params.time);
     tod.paused = true;
@@ -131,7 +136,7 @@ async function boot(): Promise<void> {
     renderer.gl,
     scene,
     camera,
-    [sky.mesh, water.mesh, lighthouse.beam.mesh, borders.lines],
+    [sky.mesh, water.mesh, inlandWater, lighthouse.beam.mesh, borders.lines],
     QUALITY[quality()].msaa,
   );
   const applyQuality = () => {
@@ -230,11 +235,12 @@ async function boot(): Promise<void> {
     if (res.type === 'probe')
       for (let i = 0; i < centres.length; i++) {
         const h = res.heights[i * 5]!;
-        if (h < 1.2 || h > 60) continue;
+        if (h < 1.2 || h > 60 || res.wet[i * 5]) continue;
         const at: [number, number, number] = [centres[i]![0], h + 1.5, centres[i]![1]];
         fallback ??= at;
         let level = true;
-        for (let k = 1; k < 5; k++) if (Math.abs(res.heights[i * 5 + k]! - h) > 1) level = false;
+        for (let k = 1; k < 5; k++)
+          if (Math.abs(res.heights[i * 5 + k]! - h) > 1 || res.wet[i * 5 + k]) level = false;
         if (level) return at;
       }
     return fallback ?? [0, Math.max((await groundAt(0, 0)) + 1.5, SEA_LEVEL), 0];
@@ -356,6 +362,7 @@ async function boot(): Promise<void> {
   let hud: Hud | null = null;
   let touch: TouchControls | null = null;
   let simSteps = 0;
+  const waterAt = { level: SEA_LEVEL, flowX: 0, flowZ: 0 };
 
   const fixedUpdate = (dt: number) => {
     simSteps++;
@@ -367,7 +374,14 @@ async function boot(): Promise<void> {
     intent.descend = input.isDown('descend');
     intent.sprint = input.isDown('sprint');
     jumpLatch = false;
-    player.fixedUpdate(dt, intent, collider, chunks.columnReady(player.pos.x, player.pos.z));
+    generated.water(player.pos.x, player.pos.z, waterAt);
+    player.fixedUpdate(
+      dt,
+      intent,
+      collider,
+      chunks.columnReady(player.pos.x, player.pos.z),
+      waterAt,
+    );
     const active = input.lookActive;
     terraform.fixedUpdate(
       dt,
@@ -495,6 +509,11 @@ async function boot(): Promise<void> {
       collider,
       fly,
       densityAt,
+      waterAt: (x: number, z: number) => {
+        const w = { level: 0, flowX: 0, flowZ: 0 };
+        generated.water(x, z, w);
+        return w;
+      },
       save: saveNow,
       steps: () => simSteps,
       mode: () => mode,
@@ -502,7 +521,8 @@ async function boot(): Promise<void> {
     };
   }
 
-  if (import.meta.env.DEV || params.debug) {
+  // On phones the debug panel covers the touch buttons, so it only opens with ?debug=1 there.
+  if (params.debug || (import.meta.env.DEV && !touchMode)) {
     const { createDebugTools } = await import('./debug/gui');
     debug = await createDebugTools({
       settings,
@@ -568,6 +588,7 @@ async function boot(): Promise<void> {
       pool.dispose();
       borders.dispose();
       water.dispose();
+      inlandMaterial.dispose();
       sky.dispose();
       sun.dispose();
       shore.dispose();

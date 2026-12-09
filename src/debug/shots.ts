@@ -147,6 +147,7 @@ export interface EdenHook {
     collider: TerrainCollider;
     fly: FlyCamera;
     densityAt: (x: number, y: number, z: number) => number;
+    waterAt: (x: number, z: number) => { level: number; flowX: number; flowZ: number };
     save: () => Promise<void>;
     steps: () => number;
     mode: () => 'walk' | 'fly';

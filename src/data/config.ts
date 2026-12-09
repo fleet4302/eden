@@ -8,4 +8,9 @@ export const CONFIG = {
   maxFrameDelta: 0.25,
   /** Default world seed when no ?seed= is given. */
   defaultSeed: 1337,
+  /**
+   * Bump whenever world generation changes shape (M4: rivers and lakes), so saves made on an
+   * older world are ignored instead of being applied to terrain that no longer matches.
+   */
+  worldVersion: 2,
 } as const;

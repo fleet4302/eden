@@ -17,6 +17,14 @@ export interface MoveIntent {
   sprint: boolean;
 }
 
+/** Water surface height and current at a point. */
+export interface WaterAt {
+  level: number;
+  flowX: number;
+  flowZ: number;
+}
+const STILL_SEA: WaterAt = { level: SEA_LEVEL, flowX: 0, flowZ: 0 };
+
 function approach(cur: number, target: number, maxDelta: number): number {
   const d = target - cur;
   return d > maxDelta ? cur + maxDelta : d < -maxDelta ? cur - maxDelta : target;
@@ -76,14 +84,26 @@ export class Player {
     return Math.hypot(x - this.pos.x, y - cy, z - this.pos.z) - P.radius;
   }
 
-  /** One fixed simulation step. Does nothing until the ground under the player is loaded. */
-  fixedUpdate(dt: number, intent: MoveIntent, world: TerrainCollider, terrainReady: boolean): void {
+  /**
+   * One fixed simulation step. Does nothing until the ground under the player is loaded.
+   * `water` is the water surface and current where the player stands (sea, river or lake).
+   */
+  fixedUpdate(
+    dt: number,
+    intent: MoveIntent,
+    world: TerrainCollider,
+    terrainReady: boolean,
+    water: Readonly<WaterAt> = STILL_SEA,
+  ): void {
     this.prev.copy(this.pos);
     if (!terrainReady) return;
     const pos = this.pos;
     const vel = this.vel;
 
-    this.swimming = pos.y + P.swimDepth < SEA_LEVEL;
+    const level = water.level;
+    this.swimming = pos.y + P.swimDepth < level;
+    // How much of the body the current can push (0 = dry, 1 = swimming).
+    const wet = Math.max(0, Math.min(1, (level - pos.y) / P.swimDepth));
 
     // Horizontal: accelerate toward the wished velocity.
     let f = intent.forward;
@@ -97,8 +117,8 @@ export class Player {
     const cos = Math.cos(this.yaw);
     const speed = this.swimming ? P.swimSpeed : intent.sprint ? P.sprintSpeed : P.walkSpeed;
     const accel = this.swimming ? P.swimAccel : this.grounded ? P.groundAccel : P.airAccel;
-    vel.x = approach(vel.x, (-sin * f + cos * r) * speed, accel * dt);
-    vel.z = approach(vel.z, (-cos * f - sin * r) * speed, accel * dt);
+    vel.x = approach(vel.x, (-sin * f + cos * r) * speed + water.flowX * wet, accel * dt);
+    vel.z = approach(vel.z, (-cos * f - sin * r) * speed + water.flowZ * wet, accel * dt);
 
     // Vertical.
     let jumped = false;
@@ -106,7 +126,7 @@ export class Player {
       let target: number;
       if (intent.jump) target = P.swimVertical;
       else if (intent.descend) target = -P.swimVertical;
-      else target = Math.max(-1.5, Math.min(1.5, (P.floatFeetY - pos.y) * 3));
+      else target = Math.max(-1.5, Math.min(1.5, (level + P.floatFeetY - pos.y) * 3));
       vel.y = approach(vel.y, target, 14 * dt);
     } else {
       if (this.grounded && intent.jumpPressed) {
@@ -131,7 +151,7 @@ export class Player {
     // Safety net: never leave the world.
     if (pos.y < WORLD_Y_MIN - 4) {
       const hit = world.raycast(pos.x, WORLD_Y_MAX, pos.z, 0, -1, 0, WORLD_Y_MAX - WORLD_Y_MIN);
-      pos.y = hit ? hit.y + 0.1 : SEA_LEVEL;
+      pos.y = hit ? hit.y + 0.1 : level;
       vel.set(0, 0, 0);
       this.prev.copy(pos);
     }

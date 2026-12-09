@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 import { buildChunkMesh, createMeshScratch } from '../meshing/chunkMesh';
+import { buildWaterMesh } from '../meshing/waterMesh';
 import { CHUNK_SIZE, CY_MAX, CY_MIN, PAD_LO, SAMPLES } from '../world/coords';
 import { WorldGen } from '../world/density';
 import { findPlaceholderSites } from '../world/structures/sites';
@@ -22,9 +23,13 @@ ctx.onmessage = (e: MessageEvent<WorkerRequest>) => {
   const g = getGen(msg.seed);
   if (msg.type === 'probe') {
     const heights = new Float64Array(msg.points.length / 2);
-    for (let i = 0; i < heights.length; i++)
-      heights[i] = g.height(msg.points[i * 2]!, msg.points[i * 2 + 1]!);
-    const res: WorkerResponse = { type: 'probe', id: msg.id, heights };
+    const wet = new Uint8Array(heights.length);
+    for (let i = 0; i < heights.length; i++) {
+      const c = g.sampleClimate(msg.points[i * 2]!, msg.points[i * 2 + 1]!);
+      heights[i] = c.height;
+      wet[i] = c.water > c.height ? 1 : 0;
+    }
+    const res: WorkerResponse = { type: 'probe', id: msg.id, heights, wet };
     ctx.postMessage(res, [heights.buffer]);
     return;
   }
@@ -65,6 +70,8 @@ ctx.onmessage = (e: MessageEvent<WorkerRequest>) => {
           col.height[PAD_LO + i * SHORE_STEP + 2 + (PAD_LO + j * SHORE_STEP + 2) * SAMPLES]!;
     transfer.push(shore.buffer as ArrayBuffer);
   }
+  const water = msg.cys ? null : buildWaterMesh(col);
+  if (water) transfer.push(water.positions.buffer as ArrayBuffer, water.flow.buffer as ArrayBuffer);
   const res: WorkerResponse = {
     type: 'column',
     id: msg.id,
@@ -72,6 +79,7 @@ ctx.onmessage = (e: MessageEvent<WorkerRequest>) => {
     cz: msg.cz,
     chunks,
     ...(shore ? { shore } : {}),
+    ...(water ? { water } : {}),
     ms: performance.now() - t0,
   };
   ctx.postMessage(res, transfer);

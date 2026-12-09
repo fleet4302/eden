@@ -366,6 +366,98 @@ try {
     await sim(1);
   }
 
+  // --- Rivers and lakes (M4) -----------------------------------------------------------
+  const inland = await page.evaluate(
+    ([sx, sz]) => {
+      const g = window.__EDEN__.game;
+      let river = null;
+      let lake = null;
+      for (let r = 6; r <= 900 && !(river && lake); r += 6)
+        for (let i = 0; i < 48 && !(river && lake); i++) {
+          const a = (i / 48) * Math.PI * 2;
+          const x = Math.round(sx + Math.cos(a) * r);
+          const z = Math.round(sz + Math.sin(a) * r);
+          const w = g.waterAt(x, z);
+          if (w.level < 1) continue;
+          const sp = Math.hypot(w.flowX, w.flowZ);
+          if (sp > 0.5 && !river) river = { x, z, ...w };
+          // Take a lake point with lake all around it, so it is out of the shallows.
+          if (sp === 0 && !lake) {
+            let open = true;
+            for (const [dx, dz] of [
+              [8, 0],
+              [-8, 0],
+              [0, 8],
+              [0, -8],
+            ]) {
+              const n = g.waterAt(x + dx, z + dz);
+              if (n.level !== w.level || n.flowX !== 0 || n.flowZ !== 0) open = false;
+            }
+            if (open) lake = { x, z, ...w };
+          }
+        }
+      return { river, lake };
+    },
+    [spawn.x, spawn.z],
+  );
+  check('a river and a lake exist within 900 m of the spawn', !!(inland.river && inland.lake));
+  const dropIn = async (w) => {
+    await page.evaluate((p) => window.__EDEN__.game.player.setPose(p.x, p.level, p.z), w);
+    await page.waitForFunction(
+      () => {
+        const g = window.__EDEN__.game;
+        return g.chunks.columnReady(g.player.pos.x, g.player.pos.z) && g.chunks.isSettled();
+      },
+      null,
+      { timeout: 180000 },
+    );
+  };
+  if (inland.lake) {
+    await dropIn(inland.lake);
+    await sim(5);
+    const s = await state();
+    check(
+      'the player floats at the lake surface, above sea level',
+      s.swimming && Math.abs(s.y + 1.45 - inland.lake.level) < 0.35,
+      `lake at ${f(inland.lake.level)} m, feet at ${f(s.y)} m`,
+    );
+    await page.evaluate((l) => {
+      const g = window.__EDEN__.game;
+      g.setMode('fly');
+      g.fly.setPose(l.x + 38, l.level + 16, l.z + 38);
+      g.fly.lookAt(l.x, l.level, l.z);
+    }, inland.lake);
+    await sim(0.5);
+    await shot('8-lake');
+    await page.evaluate(() => window.__EDEN__.game.setMode('walk'));
+  }
+  if (inland.river) {
+    const r = inland.river;
+    await dropIn(r);
+    await sim(1);
+    const a = await state();
+    await sim(6);
+    const b = await state();
+    const sp = Math.hypot(r.flowX, r.flowZ);
+    const along = ((b.x - a.x) * r.flowX + (b.z - a.z) * r.flowZ) / sp;
+    check('the river current carries a swimmer downstream', along > 2.5, `${f(along)} m in 6 s`);
+    await page.evaluate((p) => {
+      const g = window.__EDEN__.game;
+      const sp = Math.hypot(p.flowX, p.flowZ);
+      g.setMode('fly');
+      g.fly.setPose(p.x - (p.flowX / sp) * 30, p.level + 9, p.z - (p.flowZ / sp) * 30);
+      g.fly.lookAt(p.x + (p.flowX / sp) * 20, p.level, p.z + (p.flowZ / sp) * 20);
+    }, r);
+    await sim(0.5);
+    await shot('9-river');
+    await page.evaluate(() => window.__EDEN__.game.setMode('walk'));
+  }
+
+  // Back on dry ground in the tunnel, so the saved position is a still one.
+  await page.evaluate((t) => window.__EDEN__.game.player.setPose(t.x, t.y + 0.1, t.z), tunnel);
+  await settle();
+  await sim(1);
+
   // --- Save, reload, still there ------------------------------------------------------
   const sample = (pt) =>
     page.evaluate(([x, y, z]) => {
