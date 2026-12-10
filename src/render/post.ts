@@ -26,10 +26,15 @@ export const sceneDepthUniforms = {
 export const POST_LOOK = {
   bloomIntensity: 0.9,
   bloomThreshold: 1.0,
-  vignette: 0.34,
-  grain: 0.035,
-  contrast: 1.04,
-  saturation: 1.0,
+  // M6 gritty pass (was vignette 0.34, grain 0.035, contrast 1.04, saturation 1.0).
+  vignette: 0.52,
+  grain: 0.055,
+  contrast: 1.16,
+  saturation: 0.9,
+  /** Blacks below this are crushed to nothing (linear light). */
+  crush: 0.0012,
+  /** Split tone: shadows lean sick green, highlights lean bone. 0 = off. */
+  split: 0.55,
 };
 
 const gradeFragment = /* glsl */ `
@@ -38,6 +43,8 @@ const gradeFragment = /* glsl */ `
   uniform float uContrast;
   uniform float uGradeSaturation;
   uniform float uGrainTime;
+  uniform float uCrush;
+  uniform float uSplit;
   float gradeHash(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
     p3 += dot(p3, p3.yzx + 33.33);
@@ -47,9 +54,17 @@ const gradeFragment = /* glsl */ `
     vec3 c = inputColor.rgb;
     float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
     c = mix(vec3(l), c, uGradeSaturation);
-    c = (c - 0.18) * uContrast + 0.18;
+    // Power contrast about mid grey: darks deepen but never clip to black (night stays readable).
+    c = 0.18 * pow(max(c, 0.0) / 0.18, vec3(uContrast));
+    c = max(c - uCrush, 0.0) / (1.0 - uCrush);
+    // Split tone: the dark end goes cold and faintly green, the bright end the colour of old bone.
+    float lo = 1.0 - smoothstep(0.0, 0.22, l);
+    float hi = smoothstep(0.45, 1.0, l);
+    c *= mix(vec3(1.0), vec3(0.8, 1.05, 0.95), uSplit * lo);
+    c *= mix(vec3(1.0), vec3(1.04, 1.0, 0.9), uSplit * hi);
     vec2 q = uv - 0.5;
-    c *= 1.0 - uVignette * smoothstep(0.25, 0.95, dot(q, q) * 2.2);
+    // The dark closes in from the corners.
+    c *= 1.0 - uVignette * smoothstep(0.18, 0.95, dot(q, q) * 2.2);
     float n = gradeHash(uv * resolution + fract(uGrainTime) * 917.0) - 0.5;
     // Grain scales with brightness (this runs in linear light) so dark rock is not speckled.
     c *= 1.0 + n * uGrain * 2.4;
@@ -68,6 +83,8 @@ class GradeEffect extends Effect {
         ['uContrast', new Uniform(POST_LOOK.contrast)],
         ['uGradeSaturation', new Uniform(POST_LOOK.saturation)],
         ['uGrainTime', new Uniform(0)],
+        ['uCrush', new Uniform(POST_LOOK.crush)],
+        ['uSplit', new Uniform(POST_LOOK.split)],
       ]),
     });
   }

@@ -18,7 +18,8 @@ export const PALETTE = {
     amber: '#fedda7',
     panic: '#b34a58',
     lampPoolTeal: '#3f6654',
-    moon: '#b9bcc4',
+    // M6: a sicklier moon (was #b9bcc4).
+    moon: '#b4c2ad',
   },
   terrain: {
     coastalRock: '#545158',
@@ -51,6 +52,12 @@ export const PALETTE = {
     grassGreen: '#5c5a35',
     grassDry: '#8f7d53',
     grassAsh: '#5e5b59',
+    flowerPale: '#cfc8b4',
+    heather: '#6f5670',
+    reed: '#5a5a38',
+    reedHead: '#4a3626',
+    shell: '#c9c1b0',
+    kelp: '#2e3328',
   },
   /** Noon keyframe (02 §2). M2 moves these into timeOfDay.ts. */
   noon: {

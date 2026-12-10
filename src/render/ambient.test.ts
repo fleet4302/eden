@@ -38,3 +38,19 @@ describe('ambientMix', () => {
         }
   });
 });
+
+describe('ambientMix (M5 remainder)', () => {
+  it('butterflies over grassland by day, dragonflies only by water', () => {
+    expect(ambientMix(Biome.Grassland, 1, 20, false).butterflies).toBeGreaterThan(0.5);
+    expect(ambientMix(Biome.Grassland, 0, 20, false).butterflies).toBe(0);
+    expect(ambientMix(Biome.Grassland, 1, 20, false).dragonflies).toBe(0);
+    expect(ambientMix(Biome.Grassland, 1, 20, true).dragonflies).toBeGreaterThan(0.5);
+    expect(ambientMix(Biome.Marsh, 1, 20, false).dragonflies).toBe(1);
+  });
+
+  it('fish shadows only near sea level', () => {
+    expect(ambientMix(Biome.Grassland, 1, 3, true).fish).toBe(1);
+    expect(ambientMix(Biome.Grassland, 0, 3, true).fish).toBeGreaterThan(0.4);
+    expect(ambientMix(Biome.Grassland, 1, 40, true).fish).toBe(0);
+  });
+});

@@ -1,3 +1,17 @@
+import type { TitleScreen } from '../ui/title';
+import type { AudioEngine } from '../audio/AudioEngine';
+import type { Viewmodel } from '../render/viewmodel';
+import type { Chips } from '../render/chips';
+import type { FallingTrees } from '../render/fallingTrees';
+import type { GameMenu } from '../ui/menu';
+import type { Crafting } from '../gameplay/Crafting';
+import type { Inventory } from '../gameplay/Inventory';
+import type { Gathering } from '../gameplay/gather';
+import type { InventoryUi } from '../ui/inventoryUi';
+import type { BuildingView } from '../render/buildings';
+import type { BuildStore } from '../building/BuildStore';
+import type { Builder } from '../gameplay/Builder';
+import type { Crabs } from '../render/crabs';
 import type { InputState } from '../core/input';
 import type { FlyCamera } from '../entities/FlyCamera';
 import type { Player } from '../entities/Player';
@@ -141,6 +155,10 @@ export interface EdenHook {
   shot: number | null;
   error: string | null;
   flyReport?: FlyReport;
+  /** The title screen while it is up (scripts/titletest.mjs). */
+  title?: TitleScreen | null;
+  audio?: AudioEngine;
+  worldVersion?: number;
   /** Live game objects for the M3 play test (scripts/m3test.mjs). Absent in shots/fly test. */
   game?: {
     player: Player;
@@ -154,6 +172,22 @@ export interface EdenHook {
     physics: PhysicsWorld;
     props: PropManager;
     dropObject: (kind: BodyKind) => LooseBody;
+    crabs: Crabs;
+    build: BuildStore;
+    inventory: Inventory;
+    gathering: Gathering;
+    viewmodel: Viewmodel;
+    chips: Chips;
+    falling: FallingTrees;
+    menu: () => GameMenu | null;
+    highlight: { mesh: { visible: boolean } };
+    audio: AudioEngine;
+    aim: () => { kind: string; label: string } | null;
+    simTime: () => number;
+    crafting: Crafting;
+    invUi: () => InventoryUi | null;
+    buildView: BuildingView;
+    builder: Builder;
     waterView: WaterView;
     densityAt: (x: number, y: number, z: number) => number;
     waterAt: (x: number, z: number) => { level: number; flowX: number; flowZ: number };

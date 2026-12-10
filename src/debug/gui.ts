@@ -3,6 +3,7 @@ import type Stats from 'stats-gl';
 import type { Loop } from '../core/Loop';
 import { QUALITIES, type SettingsStore } from '../core/settings';
 import type { FlyCamera } from '../entities/FlyCamera';
+import { moodState } from '../data/mood';
 import { EDEN_LOOK, edenUniforms } from '../render/edenLit';
 import { POST_LOOK, type Pipeline } from '../render/post';
 import type { Renderer } from '../render/Renderer';
@@ -81,7 +82,9 @@ export async function createDebugTools(ctx: DebugContext): Promise<DebugTools> {
   look.add(edenUniforms.uWrap, 'value', 0, 1, 0.01).name('light wrap');
   look.add(EDEN_LOOK, 'shadowStrength', 0, 1, 0.01).name('shadow strength');
   look.add(ctx.tod, 'fogScale', 0.2, 3, 0.05).name('fog density ×');
-  look.add(edenUniforms.uFogHeightBoost, 'value', 0, 1.5, 0.05).name('sea fog boost');
+  look.add(moodState, 'dread', 0, 1, 0.01).name('dread (0 = old look)');
+  look.add(edenUniforms.uGrime, 'value', 0, 0.8, 0.01).name('grime');
+  look.add(ctx.tod, 'seaFog', 0, 1.5, 0.05).name('sea fog boost');
   look
     .add(POST_LOOK, 'bloomIntensity', 0, 3, 0.05)
     .name('bloom')

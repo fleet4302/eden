@@ -1,4 +1,5 @@
 import './ui/styles.css';
+import './ui/themes.css';
 import { CapsuleGeometry, Color, Group, Mesh, Vector3, type ShaderMaterial } from 'three';
 import { CONFIG } from './data/config';
 import { PLAYER } from './data/player';
@@ -12,6 +13,7 @@ import { ChunkBorders } from './debug/chunkBorders';
 import { FlyTest } from './debug/flyTest';
 import type { DebugTools } from './debug/gui';
 import { parseParams } from './debug/params';
+import { DIG_TOOLS } from './data/tools';
 import { PerfOverlay } from './debug/perf';
 import { getShot, type EdenHook } from './debug/shots';
 import { FlyCamera } from './entities/FlyCamera';
@@ -29,13 +31,42 @@ import { Sky } from './render/sky';
 import { createTerrainMaterial } from './render/terrainMaterial';
 import { TimeOfDay } from './render/TimeOfDay';
 import { Ambient, ambientMix } from './render/ambient';
+import { Crabs } from './render/crabs';
+import { BuildingView } from './render/buildings';
+import { BuildStore } from './building/BuildStore';
+import { Builder } from './gameplay/Builder';
+import { BuildWheel } from './ui/buildWheel';
+import { InventoryUi } from './ui/inventoryUi';
+import { GameMenu } from './ui/menu';
+import { Viewmodel } from './render/viewmodel';
+import { Highlight } from './render/highlight';
+import { coverPrompt, propPrompt } from './gameplay/useTarget';
+import { Chips } from './render/chips';
+import { FallingTrees } from './render/fallingTrees';
+import { PropType } from './world/props';
+import { TERRAIN_COLORS } from './data/terrain';
+import { Quaternion } from 'three';
+import { CraftUi } from './ui/craftUi';
+import { Crafting } from './gameplay/Crafting';
+import { isStation, parts, type Piece, triangles } from './building/pieces';
+import { Inventory } from './gameplay/Inventory';
+import { Gathering, PROP_RULES } from './gameplay/gather';
+import { COVER_YIELDS, rollYields } from './gameplay/gather';
+import { POUCH_UNITS, itemDef } from './data/items';
+import type { Action } from './core/input';
 import { PropManager, type PropQuality } from './render/props';
 import { Water } from './render/water';
 import { WaterView } from './render/waterView';
 import { defaultBackend } from './save/backend';
 import { SaveManager } from './save/SaveManager';
+import { adoptLegacy, loadTable, storeTable, touchSlot, type KV } from './save/slots';
+import { TitleScreen } from './ui/title';
+import { AudioEngine } from './audio/AudioEngine';
+import { bedLevels, stride } from './audio/mix';
+import type { SoundName } from './audio/sounds';
 import { Hud } from './ui/hud';
 import { applyThemeVars } from './ui/theme';
+import { bakeItemIcons } from './ui/itemIcons';
 import { TouchControls, isTouchDevice } from './ui/touch';
 import { WorkerPool } from './workers/pool';
 import { ChunkManager } from './world/ChunkManager';
@@ -123,10 +154,94 @@ async function boot(): Promise<void> {
     // storage blocked: keep defaults
   }
   const settings = new SettingsStore();
+  document.body.dataset.ui = settings.get().uiStyle;
   if (touchMode && firstRun) {
     settings.set('quality', 'low');
   }
   const quality = (): Quality => (shot ? 'high' : settings.get().quality);
+
+  // --- Sound (feel pass C) ---------------------------------------------------------------------
+  const volumes = () => {
+    const v = settings.get();
+    return {
+      master: v.masterVolume,
+      effects: v.effectsVolume,
+      ambience: v.ambienceVolume,
+      ui: v.uiVolume,
+    };
+  };
+  const audio = new AudioEngine(volumes());
+  hook.audio = audio;
+  const play = (name: SoundName, gain = 1, rate = 1) => audio.play(name, { gain, rate });
+  // Browsers only let sound start from a real press.
+  const unlock = () => audio.unlock();
+  window.addEventListener('pointerdown', unlock, true);
+  window.addEventListener('keydown', unlock, true);
+  // Every button in a panel clicks.
+  window.addEventListener(
+    'click',
+    (e) => {
+      const b = (e.target as Element | null)?.closest?.('button');
+      if (!b || b.classList.contains('eden-tb')) return;
+      play(b.classList.contains('eden-title-erase') ? 'ui-switch' : 'ui-click');
+    },
+    true,
+  );
+  events.on('settings:changed', () => audio.setVolumes(volumes()));
+
+  // --- Title screen (feel pass C): pick one of three worlds before anything is built ----------
+  const backend = defaultBackend();
+  let kv: KV | null = null;
+  try {
+    kv = window.localStorage;
+  } catch {
+    // storage blocked: slots are not remembered
+  }
+  hook.worldVersion = CONFIG.worldVersion;
+  let title: TitleScreen | null = null;
+  if (!shot && params.fly === null && (params.title ?? !params.seedGiven)) {
+    let table = loadTable(kv);
+    // A world from before there were slots keeps its place.
+    const old = await backend.loadMeta(CONFIG.defaultSeed).catch(() => null);
+    if (old) table = adoptLegacy(table, CONFIG.defaultSeed, Date.now());
+    const screen = new TitleScreen({
+      table,
+      store: (t) => storeTable(kv, t),
+      wipe: (seed) => backend.wipe(seed).catch(() => undefined),
+      settings: () => {
+        screen.setBehind(true);
+        titleMenu.toggle(true);
+      },
+      fixedSeed: params.seedGiven ? params.seed : null,
+      touch: touchMode,
+      // The flame spits when it gutters; something low arrives with whatever appears.
+      onTick: (tick) => {
+        audio.sputter();
+        if (tick.appeared) audio.sting();
+      },
+      onFrame: (dt) => {
+        audio.setBeds({ wind: 0.5, sea: 0, night: 0 });
+        audio.update(dt);
+        creakIn -= dt;
+        if (creakIn <= 0) {
+          creakIn = 6 + Math.random() * 9;
+          play('creak', 0.5, 0.8);
+        }
+      },
+    });
+    let creakIn = 3;
+    const titleMenu = new GameMenu(
+      settings,
+      () => (document.body.dataset.ui = settings.get().uiStyle),
+      () => screen.setBehind(false),
+      null,
+    );
+    title = screen;
+    hook.title = screen;
+    document.body.append(screen.el, titleMenu.el);
+    params.seed = await screen.run();
+    titleMenu.dispose();
+  }
   const renderer = new Renderer({
     container,
     fov: settings.get().fov,
@@ -154,7 +269,22 @@ async function boot(): Promise<void> {
   const ambient = new Ambient();
   scene.add(ambient.group);
   /** Trees, rocks, bushes and grass (M5). */
+  // Items (M8): what is carried, and which plants and rocks have been gathered.
+  const inventory = new Inventory();
+  const gathering = new Gathering();
+  let invUi: InventoryUi | null = null;
+  let menu: GameMenu | null = null;
+  let wasLocked = false;
+  // The player's own hands, the bits that fly when something is struck, and trees coming down.
+  const viewmodel = new Viewmodel();
+  const highlight = new Highlight();
+  const chips = new Chips();
+  const falling = new FallingTrees();
+  const crafting = new Crafting(inventory);
+  let craftUi: CraftUi | null = null;
+  let stationClock = 0;
   const props = new PropManager((x, y, z) => {
+    if (gathering.isGone(x, y, z)) return true;
     // Any stored sample at or just above the roots means the ground there was changed.
     const a = edits.get(x, y, z);
     const b = edits.get(x, y + 1, z);
@@ -248,6 +378,21 @@ async function boot(): Promise<void> {
     const e = edits.get(x, y, z);
     return e === e ? e : generated.density(x, y, z);
   };
+  // Buildings (M7): pieces stand on the ground as it is now, dug, filled or bulged out.
+  const buildStore = new BuildStore((x, y, z) => {
+    // Pieces sit on grid corners but probe between levels: blend the two samples around y.
+    const y0 = Math.floor(y);
+    const a = densityAt(x, y0, z);
+    if (y === y0) return a < 0;
+    return a + (densityAt(x, y0 + 1, z) - a) * (y - y0) < 0;
+  });
+  collider.extra.push(buildStore);
+  const buildView = new BuildingView(buildStore);
+  scene.add(buildView.group);
+  const builder = new Builder(buildStore, collider, player);
+  let buildWheel: BuildWheel | null = null;
+  /** Seconds until buildings near a dig are re-checked for support (0 = nothing pending). */
+  let settleIn = 0;
   // Cell water (M4.2): sits on top of the generated rivers, lakes and sea.
   const waterSim = new WaterSim({
     open: (x, y, z) => densityAt(x, y, z) >= 0,
@@ -271,6 +416,7 @@ async function boot(): Promise<void> {
     // Water near a change in the ground wakes up and finds its new level.
     (x, y, z, r) => {
       props.groundChanged(x, z, r + 2);
+      if (buildStore.near(x, y, z, r + 2)) settleIn = 0.4;
       waterSim.wake(
         Math.floor(x - r - 2),
         Math.floor(y - r - 2),
@@ -281,9 +427,11 @@ async function boot(): Promise<void> {
       );
     },
   );
+  if (params.tool && (import.meta.env.DEV || params.debug)) terraform.setTool(params.tool);
+  let blockedNote = 0;
 
   const saves = new SaveManager(
-    defaultBackend(),
+    backend,
     params.seed,
     edits,
     () => ({
@@ -299,6 +447,10 @@ async function boot(): Promise<void> {
       selected: terraform.selected,
       time: tod.t,
       bodies: physics.save(),
+      build: { clock: buildStore.clock, pieces: buildStore.save() },
+      inv: inventory.save(),
+      gathered: gathering.save(),
+      recipesViewed: [...crafting.viewed],
     }),
     waterSim,
   );
@@ -407,6 +559,10 @@ async function boot(): Promise<void> {
       player.pitch = sp.pitch;
       player.look(0, 0, 1, false);
       terraform.restore(saved.stock, saved.selected);
+      if (saved.build) buildStore.load(saved.build.pieces, saved.build.clock);
+      if (saved.inv) inventory.load(saved.inv);
+      if (saved.gathered) gathering.load(saved.gathered);
+      for (const id of saved.recipesViewed ?? []) crafting.viewed.add(id);
       waterSim.wakeStored();
       if (saved.bodies) physics.load(saved.bodies);
       if (params.time === null) tod.setTime(saved.time);
@@ -430,7 +586,7 @@ async function boot(): Promise<void> {
     edenUniforms.uTime.value = simTime;
     edenUniforms.uShadowStrength.value = EDEN_LOOK.shadowStrength * s.keyVisibility;
     sun.update(camera.position, tod.lightDir);
-    lights.update(camera.position, s.lamp);
+    lights.update(camera.position, s.lamp, simTime);
     lighthouse.beam.setTime(simTime, beamPhase);
     // The beam only shows from dusk to dawn; in daylight the lamp is a faint glint.
     lighthouse.beam.uniforms.uBeam.value = Math.max(0, s.beam - 0.1) / 0.9;
@@ -503,6 +659,360 @@ async function boot(): Promise<void> {
   let hud: Hud | null = null;
   let touch: TouchControls | null = null;
   let simSteps = 0;
+  // Crabs feel for the beach with a short ray down onto the loaded ground.
+  const crabs = new Crabs((x, z) => collider.raycast(x, 6, z, 0, -1, 0, 7)?.y ?? null);
+  scene.add(crabs.group);
+  if (playing) {
+    scene.add(camera);
+    camera.add(viewmodel.group);
+    scene.add(chips.mesh, falling.group, highlight.mesh);
+  }
+  let doorHold = 0;
+  /** A dev or test tool choice (T key, ?tool=) beats whatever is in hand. */
+  let toolOverride = params.tool !== null;
+  // Building is paid for from the pack, except with a dev or test tool override.
+  if (!toolOverride) builder.wallet = inventory;
+  let swingIn = 0;
+  terraform.onSwing = (kind, seconds) => {
+    const shovel = terraform.tool.id !== 'hands';
+    viewmodel.swing(kind === 'dig' ? (shovel ? 'dig' : 'grab') : kind, seconds);
+    if (kind === 'blocked') play('clink');
+    else if (kind !== 'dig') play('pat');
+  };
+  terraform.onScoop = (x, y, z, material) => {
+    if (terraform.tool.swing > 0) {
+      chips.burst(x, y, z, TERRAIN_COLORS[material] ?? '#6b5a48', 6, 0, 1, 0, 1.8);
+      play('dig', terraform.tool.id === 'hands' ? 0.6 : 1);
+    }
+  };
+  terraform.onDug = (units) => {
+    if (!toolOverride && itemDef(inventory.hand()?.item ?? 'stick').tool?.kind === 'shovel')
+      inventory.wear(units * 0.25);
+  };
+  /** Put gathered items in the pack; says what was gained and whether some was left behind. */
+  const collect = (yields: [string, number][]) => {
+    const got: string[] = [];
+    let left = 0;
+    for (const [item, n] of yields) {
+      const over = inventory.add(item, n);
+      left += over;
+      if (n - over > 0) got.push(`+${n - over} ${itemDef(item).name}`);
+    }
+    if (got.length > 0) play('take');
+    if (got.length > 0 || left > 0)
+      hud?.flash(
+        left > 0 ? `${got.join(', ')}${got.length ? ' · ' : ''}pack full` : got.join(', '),
+        left > 0,
+      );
+  };
+  let aimIn = 0;
+  type Aimed = NonNullable<ReturnType<typeof props.pick>>;
+  type Cover = NonNullable<ReturnType<typeof props.pickCover>>;
+  /** Something in reach that can be acted on, and the words for it. */
+  type Aim = { label: string; warn?: boolean } & (
+    | { kind: 'door'; piece: Piece }
+    | { kind: 'log'; body: (typeof physics.bodies)[number] }
+    | { kind: 'prop'; p: Aimed }
+    | { kind: 'cover'; c: Cover }
+  );
+  /** What a ray from the eyes along `f` meets first that can be used: door, log, plant, pickings. */
+  const aimTarget = (f: Vector3): Aim | null => {
+    player.eye(1, eye);
+    const piece = builder.doorAhead(eye, f);
+    if (piece) return { kind: 'door', piece, label: piece.open ? 'Close door' : 'Open door' };
+    let log: (typeof physics.bodies)[number] | null = null;
+    let reach = 2.8;
+    for (const b of physics.bodies) {
+      if (b.kind !== 'log') continue;
+      const t = b.body.translation();
+      const vx = t.x - eye.x;
+      const vy = t.y - eye.y;
+      const vz = t.z - eye.z;
+      const along = vx * f.x + vy * f.y + vz * f.z;
+      if (along < 0 || along > reach) continue;
+      if (Math.hypot(vx - f.x * along, vy - f.y * along, vz - f.z * along) > 1.3) continue;
+      log = b;
+      reach = along;
+    }
+    if (log) return { kind: 'log', body: log, label: 'Pick up log' };
+    const ground = collider.raycast(eye.x, eye.y, eye.z, f.x, f.y, f.z, 3);
+    const p = props.pick(eye.x, eye.y, eye.z, f.x, f.y, f.z, 2.6);
+    if (p && !(ground && ground.t + 0.3 < p.t)) {
+      const hand = inventory.hand();
+      const held = hand ? (itemDef(hand.item).tool?.kind ?? null) : null;
+      const label = propPrompt(p.type, held);
+      if (label) return { kind: 'prop', p, label, warn: label.startsWith('Needs') };
+    }
+    const c = ground ? props.pickCover(ground.x, ground.y, ground.z, 0.9) : null;
+    const label = c && COVER_YIELDS[c.kind] ? coverPrompt(c.kind) : null;
+    return c && label ? { kind: 'cover', c, label } : null;
+  };
+  /** Swing at a plant or rock; the blow lands part-way through. */
+  const startSwing = (p: Aimed) => {
+    doorHold = 0.3;
+    if (swingIn > 0) return;
+    const hand = inventory.hand();
+    const tool = hand ? itemDef(hand.item).tool : undefined;
+    const swing = tool && tool.kind !== 'shovel' ? tool : null;
+    swingIn = swing ? 0.55 : 0.6;
+    viewmodel.swing(swing ? 'chop' : 'grab', swingIn);
+    pendingHit = { p, swing, at: swingIn * 0.5 };
+  };
+  /** Open or close the door along `f`, with its sound. True if there was one. */
+  const useDoor = (f: Vector3): boolean => {
+    const d = builder.doorAhead(eye, f);
+    if (!d) return false;
+    play(d.open ? 'door-close' : 'door-open');
+    return builder.useDoor(eye, f);
+  };
+  /** Do the thing the prompt says. `f` is the ray it was found along. */
+  const act = (aim: Aim, f: Vector3) => {
+    if (aim.kind === 'door') {
+      if (useDoor(f)) doorHold = 0.35;
+    } else if (aim.kind === 'log') {
+      if (inventory.add('log', 1) === 0) {
+        physics.remove(aim.body);
+        play('take');
+        hud?.flash('+1 Log');
+      } else hud?.flash('No room for a log', true);
+    } else if (aim.kind === 'cover') {
+      const { c } = aim;
+      collect(rollYields(COVER_YIELDS[c.kind]!, c.x, c.y, c.z));
+      gathering.remove(c.x, c.y, c.z);
+      props.groundChanged(c.x, c.z, 1);
+    } else startSwing(aim.p);
+    aimIn = 0;
+  };
+  const prompt = document.createElement('div');
+  prompt.className = 'eden-prompt eden-hidden';
+  const promptKey = document.createElement('kbd');
+  const promptText = document.createElement('span');
+  prompt.append(promptKey, promptText);
+  let promptNow = '';
+  /** Draw the amber line round what is aimed at and say what can be done with it. */
+  const showAim = (aim: Aim | null) => {
+    const key = !aim || aim.warn || touchMode ? '' : aim.kind === 'prop' ? 'LMB' : 'E';
+    const text = aim ? `${key}|${aim.label}` : '';
+    if (text !== promptNow) {
+      promptNow = text;
+      prompt.classList.toggle('eden-hidden', !aim);
+      prompt.classList.toggle('eden-prompt-warn', aim?.warn ?? false);
+      promptKey.textContent = key;
+      promptKey.classList.toggle('eden-hidden', key === '');
+      promptText.textContent = aim?.label ?? '';
+    }
+    if (!aim) highlight.hide();
+    else if (aim.kind === 'prop') {
+      const { p } = aim;
+      highlight.prop(
+        `p${p.type}`,
+        () => props.propMesh(p.type).geometry,
+        p.x,
+        p.y,
+        p.z,
+        p.scale,
+        p.yaw,
+      );
+    } else if (aim.kind === 'cover') highlight.spot(aim.c.x, aim.c.y, aim.c.z);
+    else if (aim.kind === 'log') {
+      const t = aim.body.body.translation();
+      highlight.body(t.x, t.y, t.z, aim.body.body.rotation());
+    } else {
+      const d = aim.piece;
+      highlight.triangles(`${d.x},${d.y},${d.z},${d.rot},${d.open}`, triangles(parts(d, false)));
+    }
+  };
+  const tapDir = new Vector3();
+  let knownRecipes = -1;
+  const announced = new Set<string>();
+  /** Open or close the pack (the key, the touch button, or its own Close button). */
+  const togglePack = () => {
+    if (!invUi) return;
+    if (!invUi.toggle()) hud?.flash('No room to put that back', true);
+    play(invUi.open ? 'pack-open' : 'pack-close');
+    if (invUi.open && !touchMode) document.exitPointerLock();
+    if (!invUi.open) crafting.markViewed();
+  };
+  /** Hands, once per frame: hotbar, pack, picking things up and swinging at plants and rocks. */
+  const updateHands = (frameDt: number) => {
+    for (let i = 0; i < inventory.hotbar.length; i++)
+      if (input.pressed(`slot${i + 1}` as Action)) {
+        inventory.select(i);
+        play('ui-tick');
+      }
+    if (input.pressed('inventory')) togglePack();
+    // A recipe found: say so the moment it happens.
+    const known = crafting.known();
+    if (known.length > knownRecipes && knownRecipes >= 0) {
+      const fresh = known.find((r) => crafting.fresh(r) && !announced.has(r.id));
+      if (fresh) hud?.flash(`New recipe: ${CraftUi.label(fresh)}`);
+    }
+    for (const r of known) announced.add(r.id);
+    knownRecipes = known.length;
+    document.body.classList.toggle('eden-swimming', player.swimming);
+    if (invUi?.open && input.pressed('rotate')) invUi.turn();
+    const hand = inventory.hand();
+    const tool = hand ? itemDef(hand.item).tool : undefined;
+    if (!toolOverride) terraform.setTool(tool?.dig ?? 'hands');
+    terraform.capacity = terraform.tool.id === 'bore' ? Infinity : POUCH_UNITS;
+    if (devMode && input.pressed('debugKit')) {
+      for (const k of ['axe-stone', 'pick-stone', 'spade-wood']) inventory.add(k, 1);
+      hud?.flash('Starter tools');
+    }
+    if (inventory.note) {
+      play('metal');
+      hud?.flash(inventory.note, true);
+      inventory.note = null;
+    }
+    // Crafting: which stations are in reach, the craft in progress, the list beside the pack.
+    stationClock -= frameDt;
+    if (stationClock <= 0) {
+      stationClock = 0.5;
+      crafting.stations.clear();
+      for (const k of ['workbench', 'furnace'] as const)
+        if (buildStore.hasNear(k, player.pos.x, player.pos.y + 1, player.pos.z, 4.5))
+          crafting.stations.add(k);
+    }
+    crafting.update(frameDt);
+    if (crafting.note) {
+      play(crafting.note.startsWith('Made') ? 'craft' : 'ui-error');
+      hud?.flash(crafting.note, crafting.note.startsWith('N'));
+      crafting.note = null;
+    }
+    if (invUi?.open) craftUi?.update();
+    swingIn -= frameDt;
+    if (pendingHit && swingIn <= pendingHit.at) {
+      const h = pendingHit;
+      pendingHit = null;
+      landHit(h.p, h.swing);
+    }
+    if (builder.active || invUi?.open || !input.lookActive) return;
+    player.eye(1, eye);
+    const f = player.forward;
+    const ground = collider.raycast(eye.x, eye.y, eye.z, f.x, f.y, f.z, 3);
+    // A tap on a phone acts on whatever is under the finger.
+    if (input.tap) {
+      tapDir
+        .set((input.tap.x / innerWidth) * 2 - 1, 1 - (input.tap.y / innerHeight) * 2, 0.5)
+        .unproject(camera)
+        .sub(camera.position)
+        .normalize();
+      const aim = aimTarget(tapDir);
+      if (aim) act(aim, tapDir);
+      return;
+    }
+    if (input.pressed('interact')) {
+      // Doors answer to the same key in the building update.
+      const aim = aimTarget(f);
+      if (aim && aim.kind !== 'door' && aim.kind !== 'prop') act(aim, f);
+      return;
+    }
+    if (!input.isDown('primary')) return;
+    const p = props.pick(eye.x, eye.y, eye.z, f.x, f.y, f.z, 2.6);
+    if (!p || (ground && ground.t + 0.3 < p.t)) return;
+    // Swinging at a plant, not digging.
+    startSwing(p);
+  };
+  let pendingHit: { p: Aimed; swing: { kind: string; power: number } | null; at: number } | null =
+    null;
+  const CHIP: Record<number, string> = {
+    [PropType.Rock]: '#77746f',
+    [PropType.Bush]: '#5f5c3a',
+    [PropType.Thorn]: '#7d7350',
+  };
+  const landHit = (p: Aimed, swing: { kind: string; power: number } | null) => {
+    const r = gathering.hit(p.type, p.x, p.y, p.z, swing);
+    if (r.state !== 'need')
+      chips.burst(
+        p.x,
+        p.y + Math.min(1.2, 0.9 * p.scale),
+        p.z,
+        CHIP[p.type] ?? '#8a6a45',
+        r.state === 'done' ? 10 : 5,
+      );
+    const tree = PROP_RULES[p.type]?.needs === 'axe' || p.type === PropType.Dead;
+    if (r.state === 'need') play('thud', 0.7);
+    else if (p.type === PropType.Rock) play(swing?.kind === 'pick' ? 'mine' : 'thud');
+    else if (tree) play(swing?.kind === 'axe' ? 'chop' : 'knock');
+    else play('cloth', 0.9);
+    if (r.usedTool) inventory.wear(1);
+    if (r.state === 'need') hud?.flash(`Needs ${r.needs === 'axe' ? 'an axe' : 'a pick'}`, true);
+    if (r.state !== 'done') return;
+    collect(r.yields ?? []);
+    gathering.remove(p.x, p.y, p.z);
+    props.groundChanged(p.x, p.z, 1);
+    const logs = r.logs ?? 0;
+    if (logs === 0) return;
+    // A felled tree tips over, away from you, and only then is it logs.
+    let dx = p.x - player.pos.x;
+    let dz = p.z - player.pos.z;
+    const len = Math.hypot(dx, dz) || 1;
+    dx /= len;
+    dz /= len;
+    const q = new Quaternion().setFromUnitVectors(UP_Y, new Vector3(dx, 0, dz));
+    play('creak', 1, 0.7);
+    falling.add(props.propMesh(p.type), p.x, p.y, p.z, p.scale, p.yaw, dx, dz, () => {
+      play('plank', 1, 0.7);
+      play('chop', 0.8, 0.6);
+      for (let i = 0; i < logs; i++) {
+        const d = 1.6 + i * 2.6;
+        physics.spawn('log', p.x + dx * d, p.y + 0.7, p.z + dz * d, [q.x, q.y, q.z, q.w]);
+        chips.burst(p.x + dx * d, p.y + 0.3, p.z + dz * d, '#6b5138', 6);
+      }
+    });
+  };
+  const UP_Y = new Vector3(0, 1, 0);
+  /** Build mode, once per frame: keys, the wheel, the ghost, placing and removing. */
+  const updateBuilding = (frameDt: number) => {
+    if (input.pressed('build')) {
+      builder.toggle();
+      document.body.classList.toggle('eden-building', builder.active);
+      if (builder.active)
+        hud?.flash(touchMode ? 'Build mode' : 'Build mode: hold right mouse for the wheel');
+    }
+    const look = input.lookActive;
+    player.eye(1, eye);
+    if (!builder.active) {
+      buildView.setGhost(null, false);
+      // A door in reach opens to the use key, or to a tap of the dig button.
+      if (look && (input.pressed('interact') || input.pressed('primary')))
+        if (useDoor(player.forward)) doorHold = 0.35;
+      return;
+    }
+    if (input.pressed('rotate')) builder.rotate();
+    if (input.pressed('variant')) builder.cycleVariant(1);
+    if (input.wheel !== 0) builder.cycleVariant(input.wheel);
+    if (input.pressed('interact') && look) useDoor(player.forward);
+    if (buildWheel) {
+      if (touchMode) {
+        if (input.pressed('secondary')) {
+          if (buildWheel.open) buildWheel.hide();
+          else buildWheel.show();
+        }
+      } else if (input.pressed('secondary')) buildWheel.show();
+      else if (buildWheel.open && !input.isDown('secondary')) buildWheel.commit();
+    }
+    const busy = buildWheel?.open ?? false;
+    const removed = builder.update(
+      frameDt,
+      eye,
+      player.forward,
+      look && !busy && input.isDown('primary'),
+      look && !busy && input.pressed('primary'),
+    );
+    // A station taken down goes back in the pack.
+    for (const p of removed) if (isStation(p.kind)) inventory.add(p.kind, 1);
+    if (builder.acted) {
+      builder.acted = false;
+      play(removed.length > 0 ? 'knock' : 'plank');
+      viewmodel.swing('hammer', 0.32);
+    }
+    if (builder.note) {
+      hud?.flash(builder.note, true);
+      builder.note = null;
+    }
+    buildView.setGhost(builder.ghost, builder.reason === null);
+  };
   let ambientClock = 0;
   let ambientMixNow = ambientMix(Biome.Desert, 1, 0, false);
   let ambientBirds = 0;
@@ -533,7 +1043,21 @@ async function boot(): Promise<void> {
       chunks.columnReady(player.pos.x, player.pos.z),
       waterAt,
     );
-    const active = input.lookActive;
+    // A plant or rock under the crosshair is swung at, not dug: decided here, before the dig,
+    // so the first stroke does not disturb the ground it stands on.
+    if (input.isDown('primary') && input.lookActive && !builder.active) {
+      player.eye(1, eye);
+      const f = player.forward;
+      const p = props.pick(eye.x, eye.y, eye.z, f.x, f.y, f.z, 2.6);
+      if (p) {
+        const g = collider.raycast(eye.x, eye.y, eye.z, f.x, f.y, f.z, 3);
+        if (!g || g.t + 0.3 >= p.t) doorHold = Math.max(doorHold, 0.3);
+      }
+    }
+    // No digging while building, or in the moment a door was just used.
+    const active = input.lookActive && !builder.active && doorHold <= 0;
+    doorHold = Math.max(0, doorHold - dt);
+    buildStore.clock += dt;
     terraform.fixedUpdate(
       dt,
       player.eye(1, eye),
@@ -541,6 +1065,11 @@ async function boot(): Promise<void> {
       active && input.isDown('primary'),
       active && input.isDown('secondary'),
     );
+    if (settleIn > 0 && (settleIn -= dt) <= 0) {
+      const fell = buildStore.settle();
+      if (fell.length > 0)
+        hud?.flash(`${fell.length} piece${fell.length > 1 ? 's' : ''} collapsed`, true);
+    }
     saves.update(dt);
   };
   /** Water runs in every mode, on a strict time budget. */
@@ -554,8 +1083,62 @@ async function boot(): Promise<void> {
     physics.step(dt, p.x, mode === 'walk' ? p.y : p.y - 400, p.z);
   };
 
+  let wasPaused = false;
+  let beds = { wind: 0.2, sea: 0, night: 0 };
+  /** Metres walked since the last footfall, and whether the feet were on the ground last frame. */
+  let strideLeft = 0;
+  let wasGrounded = true;
+  const lastFoot = new Vector3();
+  /** Footsteps and landings, by what is underfoot. */
+  const updateSteps = () => {
+    const p = player.pos;
+    const moved = Math.hypot(p.x - lastFoot.x, p.z - lastFoot.z);
+    lastFoot.copy(p);
+    const grounded = mode === 'walk' && player.grounded && !player.swimming;
+    const landed = grounded && !wasGrounded;
+    wasGrounded = grounded || player.swimming || mode !== 'walk';
+    if (!grounded || moved > 3) return;
+    strideLeft -= moved;
+    if (strideLeft > 0 && !landed) return;
+    strideLeft = stride(Math.hypot(player.vel.x, player.vel.z));
+    const biome = generated.biomeAt(p.x, p.z);
+    const set: SoundName = buildStore.pieceAt(p.x, p.y - 0.1, p.z)
+      ? 'step-wood'
+      : biome === Biome.Alpine
+        ? 'step-snow'
+        : biome === Biome.Desert || p.y < SEA_LEVEL + 2.5
+          ? 'step-sand'
+          : 'step-grass';
+    play(set, landed ? 1.5 : 1);
+  };
+  /** Seconds played since the slot table was last told. */
+  let playedSince = 0;
+  /** Add the time played to this world's slot and make it the one Continue picks. */
+  const noteSlot = () => {
+    storeTable(kv, touchSlot(loadTable(kv), params.seed, playedSince, Date.now()));
+    playedSince = 0;
+  };
   const frame = (alpha: number, frameDt: number) => {
     const t0 = performance.now();
+    // Paused: the world stands still behind the menu (feel pass C).
+    const paused = menu?.open ?? false;
+    if (paused !== wasPaused) {
+      wasPaused = paused;
+      document.body.classList.toggle('eden-paused', paused);
+      play(paused ? 'ui-open' : 'ui-close');
+    }
+    if (paused) {
+      if (input.pressed('pause')) menu!.toggle(false);
+      showAim(null);
+      // The world goes quiet, not silent.
+      audio.setBeds({ wind: beds.wind * 0.3, sea: beds.sea * 0.3, night: beds.night * 0.3 });
+      audio.update(frameDt);
+      renderFrame(0);
+      input.tap = null;
+      input.endFrame();
+      hook.frame++;
+      return;
+    }
     let toggleFly = input.pressed('flyToggle');
     // Dev builds on a phone: double-tap Jump to switch between walking and flying.
     if (input.jumpDoubleTap) {
@@ -569,11 +1152,26 @@ async function boot(): Promise<void> {
       viewForward.copy(fly.forward);
     } else {
       const s = settings.get();
-      if (input.lookActive)
+      const wheelOpen = buildWheel?.open ?? false;
+      if (wheelOpen && !touchMode) buildWheel!.point(input.mouseDX, input.mouseDY);
+      else if (input.lookActive)
         player.look(input.mouseDX, input.mouseDY, s.mouseSensitivity, s.invertY);
+      if (input.pressed('pause') && menu && !invUi?.open) menu.toggle();
+      updateBuilding(frameDt);
+      updateHands(frameDt);
+      // Hands on screen: the hammer while building, else whatever the hotbar holds.
+      viewmodel.group.visible = !thirdPerson;
+      viewmodel.setItem(builder.active ? 'hammer' : (inventory.hand()?.item ?? null));
+      viewmodel.update(frameDt, simTime, Math.hypot(player.vel.x, player.vel.z));
+      aimIn -= frameDt;
+      if (aimIn <= 0) {
+        aimIn = 0.1;
+        const free = playing && !builder.active && !invUi?.open && (touchMode || input.lookActive);
+        showAim(free ? aimTarget(player.forward) : null);
+      }
       if (input.pressed('jump')) jumpLatch = true;
       if (input.pressed('toggleCamera')) thirdPerson = !thirdPerson;
-      if (input.wheel !== 0) terraform.cycle(input.wheel);
+      if (input.wheel !== 0 && !builder.active) terraform.cycle(input.wheel);
       placeCamera(alpha);
       hud?.setAim(terraform.target !== null);
     }
@@ -593,6 +1191,17 @@ async function boot(): Promise<void> {
       generated.water(cp.x, cp.z, ambientWater);
       const daylight = 1 - tod.state.stars;
       ambientMixNow = ambientMix(biome, daylight, cp.y, ambientWater.level > cp.y - 6);
+      const under = cp.y < ambientWater.level;
+      beds = bedLevels({
+        daylight,
+        altitude: cp.y - SEA_LEVEL,
+        // No map of the coast here: low ground counts as near the sea, water close by as on it.
+        seaDistance: ambientWater.level > cp.y - 6 ? 15 : cp.y - SEA_LEVEL < 10 ? 80 : 400,
+        barren: biome === Biome.Desert || biome === Biome.Alpine,
+        underwater: under,
+      });
+      audio.setBeds(beds);
+      audio.setMuffle(under ? 1 : 0);
       ambientBirds = daylight > 0.3 && biome !== Biome.Desert && biome !== Biome.Alpine ? 1 : 0;
       ambientCrows =
         biome === Biome.AncientForest ||
@@ -609,13 +1218,36 @@ async function boot(): Promise<void> {
       ambientCrows,
       (renderer.size.height * renderer.size.dpr) / 720,
     );
+    crabs.update(frameDt, simTime, player.pos, playing);
+    chips.update(frameDt);
+    falling.update(frameDt);
+    if (mode !== 'walk') viewmodel.group.visible = false;
+    buildView.update(frameDt);
+    buildWheel?.update(touchMode);
+    if (devMode && input.pressed('debugTool')) {
+      toolOverride = true;
+      const i = DIG_TOOLS.indexOf(terraform.tool);
+      terraform.tool = DIG_TOOLS[(i + 1) % DIG_TOOLS.length]!;
+      hud?.flash(terraform.tool.name);
+    }
+    if (terraform.blocked) {
+      blockedNote -= frameDt;
+      if (blockedNote <= 0) {
+        hud?.flash(`Too hard for ${terraform.tool.name.toLowerCase()}`, true);
+        blockedNote = 2.5;
+      }
+    } else blockedNote = 0;
     if (devMode && input.pressed('debugLog')) dropObject('log');
     if (devMode && input.pressed('debugCrate')) dropObject('crate');
     loose.update();
+    updateSteps();
+    audio.update(frameDt);
     tod.update(frameDt);
     simTime += frameDt;
+    playedSince += frameDt;
     renderFrame(frameDt);
     if (input.pressed('debugToggle') && perf) settings.set('showPerf', !settings.get().showPerf);
+    input.tap = null;
     input.endFrame();
     hook.frame++;
     if (flyTest) {
@@ -628,6 +1260,7 @@ async function boot(): Promise<void> {
 
   const loop = new Loop({
     update: (dt) => {
+      if (menu?.open) return;
       fixedUpdate(dt);
       simulateWater();
       simulatePhysics(dt);
@@ -708,6 +1341,35 @@ async function boot(): Promise<void> {
   if (playing) {
     hud = new Hud(terraform);
     document.body.appendChild(hud.el);
+    bakeItemIcons();
+    invUi = new InventoryUi(inventory, { touch: touchMode });
+    menu = new GameMenu(
+      settings,
+      () => (document.body.dataset.ui = settings.get().uiStyle),
+      () => {
+        if (!touchMode) void input.requestLock();
+      },
+      { get: () => thirdPerson, flip: () => (thirdPerson = !thirdPerson) },
+      () => {
+        void saves.save().then(() => {
+          noteSlot();
+          window.location.reload();
+        });
+      },
+    );
+    document.body.appendChild(prompt);
+    document.body.appendChild(menu.el);
+    // Letting go of the mouse with Esc brings the menu up.
+    events.on('pointerlock:changed', ({ locked }) => {
+      if (!locked && wasLocked && !invUi?.open && !document.hidden) menu?.toggle(true);
+      wasLocked = locked;
+    });
+    events.on('inv:close', () => togglePack());
+    document.body.appendChild(invUi.el);
+    craftUi = new CraftUi(crafting, inventory);
+    invUi.panel.appendChild(craftUi.el);
+    buildWheel = new BuildWheel(builder);
+    document.body.appendChild(buildWheel.el);
   }
   const saveNow = () =>
     saves.save().then(() => events.emit('save:done', { ok: saves.lastError === null }));
@@ -728,6 +1390,22 @@ async function boot(): Promise<void> {
       physics,
       dropObject,
       props,
+      build: buildStore,
+      inventory,
+      gathering,
+      viewmodel,
+      chips,
+      falling,
+      menu: () => menu,
+      highlight,
+      audio,
+      aim: () => aimTarget(player.forward),
+      simTime: () => simTime,
+      crafting,
+      invUi: () => invUi,
+      buildView,
+      builder,
+      crabs,
       densityAt,
       waterAt: (x: number, z: number) => {
         const w = { level: 0, flowX: 0, flowZ: 0 };
@@ -786,6 +1464,7 @@ async function boot(): Promise<void> {
     let lastSaves = 0;
     window.setInterval(() => {
       if (saves.saves !== lastSaves || saves.lastError) {
+        if (saves.saves !== lastSaves) noteSlot();
         lastSaves = saves.saves;
         events.emit('save:done', { ok: saves.lastError === null });
       }
@@ -794,6 +1473,17 @@ async function boot(): Promise<void> {
 
   loop.start();
   hook.ready = true;
+  if (title) {
+    // Hold the lantern up until there is ground under the player, then let the world in.
+    const screen = title;
+    const t0 = performance.now();
+    const wait = window.setInterval(() => {
+      if (!(player.grounded || player.swimming) && performance.now() - t0 < 20000) return;
+      window.clearInterval(wait);
+      screen.finish();
+      hook.title = null;
+    }, 200);
+  }
 
   if (import.meta.hot) {
     import.meta.hot.dispose(() => {
@@ -813,6 +1503,14 @@ async function boot(): Promise<void> {
       waterView.dispose();
       props.dispose();
       ambient.dispose();
+      buildView.dispose();
+      buildWheel?.dispose();
+      invUi?.dispose();
+      menu?.dispose();
+      viewmodel.dispose();
+      chips.dispose();
+      craftUi?.dispose();
+      crabs.dispose();
       loose.dispose();
       physics.dispose();
       inlandMaterial.dispose();

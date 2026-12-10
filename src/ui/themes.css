@@ -1,0 +1,1136 @@
+@import '@fontsource/special-elite/400.css';
+@import '@fontsource/courier-prime/400.css';
+@import '@fontsource/courier-prime/700.css';
+@import '@fontsource/spectral/400.css';
+@import '@fontsource/spectral/600.css';
+
+/*
+ * The two UI themes (user, 2026-12-10): "Ledger and typewriter" and "Restraint", switched with
+ * body[data-ui]. One layout, two skins. Rules from the UI research (docs/ui-mockups): one accent,
+ * one shape per theme, quick quiet motion, 48 px touch targets.
+ * Theme colours are the one place colour literals live outside palette.ts: they are the themes.
+ */
+body[data-ui='ledger'] {
+  --ui-well: #e6e0cf;
+  --ui-ink: #1f1d1a;
+  --ui-ink-soft: #5f5850;
+  --ui-line: rgba(31, 29, 26, 0.38);
+  --ui-brass: #b0441c;
+  --ui-crimson: #a32718;
+  --ui-accent: #b0441c;
+  --ui-ok: #3f6b3a;
+  --ui-paper-edge: #9c9584;
+  --ui-rule: rgba(40, 70, 140, 0.16);
+  --ui-margin: rgba(190, 40, 40, 0.45);
+  --ui-over-world: #efe9dc;
+  --font-sans: 'Courier Prime', monospace;
+  --font-title: 'Special Elite', 'Courier Prime', monospace;
+  --title-track: 0.06em;
+  --ui-dim: rgba(0, 0, 0, 0.5);
+  --ui-dim-mid: rgba(0, 0, 0, 0.2);
+}
+
+body[data-ui='restraint'] {
+  --ui-well: rgba(0, 0, 0, 0.55);
+  --ui-ink: #ece6da;
+  --ui-ink-soft: #9a958a;
+  --ui-line: rgba(236, 230, 218, 0.18);
+  --ui-brass: #e3a54a;
+  --ui-crimson: #c2523f;
+  --ui-accent: #e3a54a;
+  --ui-ok: #8fcf7a;
+  --ui-over-world: #ece6da;
+  --font-sans: 'Spectral', serif;
+  --font-title: 'Spectral', serif;
+  --title-track: 0.28em;
+  --ui-dim: rgba(0, 0, 0, 0.9);
+  --ui-dim-mid: rgba(0, 0, 0, 0.7);
+}
+
+/* ---------- Shared structure ---------------------------------------------------------- */
+.eden-inv-open::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 50%, var(--ui-dim-mid) 0%, var(--ui-dim) 78%);
+  pointer-events: none;
+  animation: eden-fade 0.16s ease-out;
+}
+
+.eden-pack {
+  display: flex;
+  gap: 22px;
+  align-items: flex-start;
+  padding: 16px 18px 18px;
+  border: none;
+  border-radius: 0;
+  animation: eden-rise 0.14s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@keyframes eden-rise {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 8px));
+  }
+}
+
+@keyframes eden-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.eden-pack-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 10px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--ui-line);
+}
+
+.eden-pack-title {
+  margin: 0;
+  display: inline;
+  color: var(--ui-ink);
+  font: 400 20px/1 var(--font-title);
+  letter-spacing: var(--title-track);
+  text-transform: uppercase;
+}
+
+.eden-pack-count {
+  color: var(--ui-ink-soft);
+  font: 400 12px/1 var(--font-sans);
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.eden-pack-buttons {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.eden-pack-count,
+.eden-btn,
+.eden-chip2 {
+  white-space: nowrap;
+}
+
+.eden-btn,
+.eden-chip2 {
+  padding: 5px 9px;
+  background: none;
+  border: 1px solid var(--ui-line);
+  border-radius: 0;
+  color: var(--ui-ink);
+  font: 400 12px/1 var(--font-sans);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  transition:
+    border-color 0.09s,
+    color 0.09s,
+    transform 0.06s;
+}
+
+.eden-btn:hover,
+.eden-chip2:hover {
+  border-color: var(--ui-accent);
+}
+
+.eden-btn:active,
+.eden-chip2:active,
+.eden-recipe:active {
+  transform: translateY(1px);
+}
+
+.eden-btn-close {
+  display: none;
+}
+
+.eden-pack-grid {
+  background-size: var(--cell) var(--cell);
+}
+
+.eden-item {
+  border-radius: 0;
+  transition: border-color 0.09s;
+}
+
+.eden-item-icon {
+  position: absolute;
+  inset: 2px;
+  width: calc(100% - 4px);
+  height: calc(100% - 4px);
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.eden-item-n {
+  right: 3px;
+  top: auto;
+  bottom: 2px;
+  font: 700 13px/1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.eden-item-wear {
+  left: 4px;
+  right: 4px;
+  bottom: 3px;
+  height: 3px;
+  width: auto !important;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.eden-item-wear i {
+  display: block;
+  height: 100%;
+  background: var(--ui-accent);
+}
+
+.eden-item-held {
+  transform: scale(1.06) rotate(-2deg);
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.5));
+  border-color: var(--ui-accent) !important;
+  z-index: 9;
+}
+
+.eden-tip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  align-items: baseline;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 6px 9px;
+  pointer-events: none;
+}
+
+.eden-tip-empty {
+  visibility: hidden;
+}
+
+.eden-tip-name {
+  color: var(--ui-ink);
+  font: 400 15px/1.1 var(--font-title);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.eden-tip-desc {
+  color: var(--ui-ink-soft);
+  font: 400 13px/1.35 var(--font-sans);
+}
+
+.eden-tip-key {
+  margin-top: 6px;
+  color: var(--ui-accent);
+  font: 400 12px/1.2 var(--font-sans);
+  letter-spacing: 0.04em;
+}
+
+.eden-pack-left {
+  position: relative;
+}
+
+.eden-slot {
+  width: 54px;
+  height: 54px;
+  border-radius: 0;
+  transition:
+    border-color 0.09s,
+    transform 0.09s;
+}
+
+.eden-slot .eden-item {
+  left: 3px;
+  top: 3px;
+  width: 46px !important;
+  height: 46px !important;
+  border: none !important;
+  background: none !important;
+}
+
+.eden-slot-on {
+  transform: translateY(-3px);
+}
+
+.eden-slot-key {
+  font: 700 10px/1 var(--font-sans);
+}
+
+/* Crafting list */
+.eden-craft {
+  width: 320px;
+}
+
+.eden-craft-filters {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 9px;
+}
+
+.eden-chip2 {
+  color: var(--ui-ink-soft);
+}
+
+.eden-chip2-on {
+  color: var(--ui-ink);
+  border-color: var(--ui-accent);
+}
+
+.eden-craft-list {
+  gap: 5px;
+  max-height: 300px;
+  scrollbar-width: thin;
+}
+
+.eden-recipe {
+  position: relative;
+  display: block;
+  min-height: 50px;
+  padding: 7px 10px 8px 52px;
+  border-radius: 0;
+  border: 1px solid var(--ui-line);
+  background: none;
+  transition:
+    border-color 0.09s,
+    transform 0.06s;
+}
+
+.eden-recipe:hover {
+  border-color: var(--ui-accent);
+}
+
+.eden-recipe-off {
+  opacity: 0.6;
+}
+
+.eden-recipe-icon {
+  position: absolute;
+  left: 8px;
+  top: 7px;
+  width: 36px;
+  height: 36px;
+}
+
+.eden-recipe-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.eden-recipe-name {
+  display: block;
+  font: 700 14px/1.15 var(--font-sans);
+  letter-spacing: 0.02em;
+  color: var(--ui-ink);
+}
+
+.eden-recipe-needs {
+  display: block;
+  margin-top: 3px;
+  font: 400 12px/1.25 var(--font-sans);
+  color: var(--ui-ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.eden-need-ok {
+  color: var(--ui-ink);
+}
+
+.eden-need-short {
+  color: var(--ui-crimson);
+  text-decoration: underline dotted;
+}
+
+.eden-recipe-tag {
+  position: absolute;
+  right: 8px;
+  bottom: 7px;
+  font: 400 11px/1 var(--font-sans);
+  letter-spacing: 0.05em;
+  color: var(--ui-ink-soft);
+  text-transform: uppercase;
+}
+
+.eden-recipe-new {
+  position: absolute;
+  right: 8px;
+  top: 6px;
+  padding: 1px 5px;
+  font: 700 10px/1.3 var(--font-sans);
+  letter-spacing: 0.1em;
+}
+
+.eden-recipe-prog {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: 0;
+  background: var(--ui-accent);
+}
+
+.eden-craft-bar {
+  display: none;
+}
+
+/* HUD pieces that sit straight on the world */
+.eden-note,
+.eden-build-status,
+.eden-chip {
+  border-radius: 0;
+  font-family: var(--font-sans);
+}
+
+.eden-wheel-item {
+  border-radius: 0;
+  font-family: var(--font-sans);
+  min-width: 92px;
+  padding: 10px 8px;
+  transition:
+    border-color 0.09s,
+    transform 0.09s;
+}
+
+.eden-wheel-on {
+  transform: translate(-50%, -50%) scale(1.08);
+}
+
+/* ---------- Ledger and typewriter ----------------------------------------------------- */
+body[data-ui='ledger'] .eden-pack {
+  padding-left: 54px;
+  background-color: var(--ui-well);
+  background-image:
+    linear-gradient(90deg, transparent 40px, var(--ui-margin) 40px 41px, transparent 41px),
+    repeating-linear-gradient(0deg, transparent 0 22px, var(--ui-rule) 22px 23px);
+  box-shadow:
+    3px 4px 0 var(--ui-paper-edge),
+    0 16px 34px rgba(0, 0, 0, 0.6);
+}
+
+body[data-ui='ledger'] .eden-pack-grid {
+  background-image:
+    linear-gradient(to right, var(--ui-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--ui-line) 1px, transparent 1px);
+  border-right: 1px solid var(--ui-line);
+  border-bottom: 1px solid var(--ui-line);
+  background-color: rgba(255, 255, 255, 0.22);
+}
+
+body[data-ui='ledger'] .eden-item-placed,
+body[data-ui='ledger'] .eden-item-held {
+  background: rgba(255, 255, 255, 0.5);
+  border: 1px solid rgba(31, 29, 26, 0.6);
+}
+
+body[data-ui='ledger'] .eden-item-n {
+  color: var(--ui-ink);
+  text-shadow:
+    0 0 2px #fff,
+    0 0 2px #fff;
+}
+
+body[data-ui='ledger'] .eden-tip {
+  border-top: 1px dashed var(--ui-line);
+}
+
+body[data-ui='ledger'] .eden-recipe {
+  background: rgba(255, 255, 255, 0.32);
+}
+
+body[data-ui='ledger'] .eden-recipe-new {
+  transform: rotate(-6deg);
+  color: var(--ui-accent);
+  border: 2px solid var(--ui-accent);
+}
+
+body[data-ui='ledger'] .eden-slot {
+  background: var(--ui-well);
+  border: 1px solid rgba(31, 29, 26, 0.7);
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.45);
+}
+
+body[data-ui='ledger'] .eden-slot-on {
+  border: 2px solid var(--ui-accent);
+}
+
+body[data-ui='ledger'] .eden-slot-key {
+  color: var(--ui-ink-soft);
+}
+
+body[data-ui='ledger'] .eden-note,
+body[data-ui='ledger'] .eden-build-status,
+body[data-ui='ledger'] .eden-chip {
+  background: var(--ui-well);
+  color: var(--ui-ink);
+  border: 1px solid rgba(31, 29, 26, 0.7);
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.45);
+}
+
+body[data-ui='ledger'] .eden-note {
+  transform: rotate(-1deg);
+}
+
+body[data-ui='ledger'] .eden-note-warn,
+body[data-ui='ledger'] .eden-build-bad {
+  border-color: var(--ui-crimson);
+  color: var(--ui-crimson);
+}
+
+body[data-ui='ledger'] .eden-chip-on {
+  border: 2px solid var(--ui-accent);
+}
+
+body[data-ui='ledger'] .eden-wheel {
+  background: radial-gradient(circle, transparent 30%, rgba(20, 18, 14, 0.55) 31%);
+}
+
+body[data-ui='ledger'] .eden-wheel-item {
+  background: var(--ui-well);
+  color: var(--ui-ink);
+  border: 1px solid rgba(31, 29, 26, 0.7);
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.45);
+}
+
+body[data-ui='ledger'] .eden-wheel-on {
+  border: 2px solid var(--ui-accent);
+  color: var(--ui-accent);
+}
+
+body[data-ui='ledger'] .eden-tb {
+  background: rgba(230, 224, 207, 0.16);
+  border: 1px solid rgba(230, 224, 207, 0.75);
+  color: var(--ui-over-world);
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: 14px;
+}
+
+body[data-ui='ledger'] .eden-tb-on {
+  background: rgba(230, 224, 207, 0.85);
+  color: var(--ui-ink);
+}
+
+/* ---------- Restraint ----------------------------------------------------------------- */
+body[data-ui='restraint'] .eden-pack {
+  background: none;
+  box-shadow: none;
+}
+
+body[data-ui='restraint'] .eden-pack-grid {
+  border: none;
+  background-image: radial-gradient(circle, rgba(236, 230, 218, 0.22) 0 1.2px, transparent 1.7px);
+  background-position: calc(var(--cell) / 2) calc(var(--cell) / 2);
+}
+
+body[data-ui='restraint'] .eden-item-placed,
+body[data-ui='restraint'] .eden-item-held {
+  background: radial-gradient(ellipse, rgba(236, 230, 218, 0.07), transparent 72%);
+  border: 1px solid rgba(236, 230, 218, 0.1);
+}
+
+body[data-ui='restraint'] .eden-item-n {
+  color: var(--ui-ink);
+  text-shadow: 0 1px 2px #000;
+}
+
+body[data-ui='restraint'] .eden-btn,
+body[data-ui='restraint'] .eden-chip2 {
+  border: none;
+  border-bottom: 1px solid transparent;
+  padding-left: 2px;
+  padding-right: 2px;
+  margin-right: 8px;
+}
+
+body[data-ui='restraint'] .eden-btn:hover,
+body[data-ui='restraint'] .eden-chip2-on {
+  border-bottom-color: var(--ui-accent);
+}
+
+body[data-ui='restraint'] .eden-tip {
+  border-left: 2px solid var(--ui-accent);
+}
+
+body[data-ui='restraint'] .eden-recipe {
+  border: none;
+  border-bottom: 1px solid rgba(236, 230, 218, 0.09);
+}
+
+body[data-ui='restraint'] .eden-recipe:hover {
+  border-bottom-color: var(--ui-accent);
+}
+
+body[data-ui='restraint'] .eden-recipe-new {
+  color: #111;
+  background: var(--ui-accent);
+}
+
+body[data-ui='restraint'] .eden-slot {
+  background: none;
+  border: none;
+  border-bottom: 1px solid rgba(236, 230, 218, 0.3);
+}
+
+body[data-ui='restraint'] .eden-slot-on {
+  border-bottom: 2px solid var(--ui-accent);
+}
+
+body[data-ui='restraint'] .eden-slot .eden-item-icon {
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.8));
+}
+
+body[data-ui='restraint'] .eden-note,
+body[data-ui='restraint'] .eden-build-status,
+body[data-ui='restraint'] .eden-chip {
+  background: rgba(0, 0, 0, 0.5);
+  border: none;
+  border-left: 2px solid var(--ui-accent);
+  color: var(--ui-ink);
+  letter-spacing: 0.1em;
+}
+
+body[data-ui='restraint'] .eden-note-warn,
+body[data-ui='restraint'] .eden-build-bad {
+  border-left-color: var(--ui-crimson);
+}
+
+body[data-ui='restraint'] .eden-chip {
+  border-left-color: transparent;
+}
+
+body[data-ui='restraint'] .eden-chip-on {
+  border-left-color: var(--ui-accent);
+}
+
+body[data-ui='restraint'] .eden-wheel {
+  background: radial-gradient(circle, transparent 30%, rgba(0, 0, 0, 0.72) 31%);
+}
+
+body[data-ui='restraint'] .eden-wheel-item {
+  background: none;
+  border: none;
+  border-bottom: 1px solid transparent;
+  color: var(--ui-ink-soft);
+  letter-spacing: 0.16em;
+}
+
+body[data-ui='restraint'] .eden-wheel-on {
+  color: var(--ui-ink);
+  border-bottom-color: var(--ui-accent);
+}
+
+body[data-ui='restraint'] .eden-tb {
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(236, 230, 218, 0.4);
+  color: var(--ui-over-world);
+  font-family: var(--font-sans);
+  letter-spacing: 0.1em;
+  font-size: 14px;
+}
+
+body[data-ui='restraint'] .eden-tb-on {
+  border-color: var(--ui-accent);
+  color: var(--ui-accent);
+}
+
+/* ---------- Phones: a separate layout, not the desktop one shrunk --------------------- */
+.eden-tb-small {
+  min-width: 56px;
+  height: 48px;
+}
+
+.eden-touch-top {
+  gap: 8px;
+}
+
+/* Dive only matters in the water. */
+body:not(.eden-swimming) .eden-tb-dive {
+  display: none;
+}
+
+body.eden-touch-mode .eden-pack {
+  position: fixed;
+  inset: 0;
+  left: 0;
+  top: 0;
+  transform: none;
+  animation: eden-fade 0.14s ease-out;
+  justify-content: center;
+  gap: 18px;
+  padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 70px
+    max(14px, env(safe-area-inset-left));
+}
+
+body.eden-touch-mode[data-ui='ledger'] .eden-pack {
+  padding-left: max(54px, calc(env(safe-area-inset-left) + 44px));
+  box-shadow: none;
+}
+
+body.eden-touch-mode[data-ui='restraint'] .eden-pack {
+  background: rgba(0, 0, 0, 0.8);
+}
+
+body.eden-touch-mode .eden-btn-close {
+  display: inline-block;
+}
+
+body.eden-touch-mode .eden-pack-head {
+  margin-bottom: 6px;
+  padding-bottom: 4px;
+  align-items: center;
+}
+
+body.eden-touch-mode .eden-btn,
+body.eden-touch-mode .eden-chip2 {
+  min-height: 38px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+body.eden-touch-mode .eden-craft {
+  flex: 1 1 280px;
+  max-width: 380px;
+  min-width: 240px;
+}
+
+body.eden-touch-mode .eden-craft-list {
+  max-height: calc(100vh - 176px);
+}
+
+body.eden-touch-mode .eden-recipe {
+  min-height: 56px;
+  padding-top: 9px;
+}
+
+body.eden-touch-mode .eden-tip {
+  min-height: 34px;
+  margin-top: 4px;
+  padding: 3px 8px;
+}
+
+body.eden-touch-mode .eden-tip-desc,
+body.eden-touch-mode .eden-tip-key {
+  font-size: 12px;
+}
+
+body.eden-touch-mode .eden-item-held {
+  /* Lifted above the finger so it can be seen. */
+  margin-top: -34px;
+}
+
+body.eden-touch-mode .eden-hotbar {
+  z-index: 8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eden-pack,
+  .eden-inv-open::before,
+  .eden-tip {
+    animation: none;
+  }
+
+  .eden-slot,
+  .eden-btn,
+  .eden-recipe,
+  .eden-wheel-item {
+    transition: none;
+  }
+}
+
+/* ---------- Menu (resume and settings) ----------------------------------------------- */
+.eden-menu {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.88));
+  animation: eden-fade 0.16s ease-out;
+}
+
+.eden-menu-panel {
+  width: min(420px, 88vw);
+  padding: 22px 26px 18px;
+}
+
+.eden-menu-title {
+  margin-bottom: 14px;
+  color: var(--ui-ink);
+  font: 400 30px/1 var(--font-title);
+  letter-spacing: var(--title-track);
+  text-transform: uppercase;
+}
+
+.eden-menu-sub {
+  margin-top: 12px;
+  color: var(--ui-ink-soft);
+  font: 400 12px/1.3 var(--font-sans);
+  letter-spacing: 0.04em;
+}
+
+.eden-menu-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.eden-menu-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  min-height: 46px;
+  padding: 10px 2px;
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--ui-line);
+  color: var(--ui-ink);
+  font: 400 16px/1.2 var(--font-sans);
+  letter-spacing: 0.04em;
+  text-align: left;
+  transition:
+    padding-left 0.09s,
+    color 0.09s;
+}
+
+.eden-menu-row:hover {
+  padding-left: 8px;
+  color: var(--ui-accent);
+}
+
+.eden-menu-value {
+  color: var(--ui-ink-soft);
+  font-size: 14px;
+}
+
+body[data-ui='ledger'] .eden-menu-panel {
+  background-color: var(--ui-well);
+  background-image:
+    linear-gradient(90deg, transparent 14px, var(--ui-margin) 14px 15px, transparent 15px),
+    repeating-linear-gradient(0deg, transparent 0 22px, var(--ui-rule) 22px 23px);
+  box-shadow:
+    3px 4px 0 var(--ui-paper-edge),
+    0 16px 34px rgba(0, 0, 0, 0.6);
+  transform: rotate(-0.5deg);
+}
+
+/* What you are looking at and what you can do with it, just under the crosshair. */
+.eden-prompt {
+  position: fixed;
+  left: 50%;
+  top: calc(50% + 34px);
+  transform: translateX(-50%);
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 6px;
+  font: 600 14px/1.2 var(--font-sans);
+  letter-spacing: 0.04em;
+  color: #ffd08a;
+  background: rgba(12, 10, 8, 0.62);
+  border: 1px solid rgba(255, 179, 71, 0.55);
+  border-radius: 2px;
+  text-shadow: 0 1px 2px #000;
+  pointer-events: none;
+  white-space: nowrap;
+  animation: eden-fade 0.12s ease-out;
+}
+
+.eden-prompt kbd {
+  min-width: 20px;
+  padding: 1px 5px;
+  font: 700 12px/1.3 var(--font-sans);
+  text-align: center;
+  color: #14100b;
+  background: #ffb347;
+  border-radius: 2px;
+}
+
+.eden-prompt-warn {
+  color: #e8b9a6;
+  border-color: rgba(200, 96, 72, 0.6);
+}
+
+body.eden-touch-mode .eden-prompt {
+  padding-left: 10px;
+  font-size: 13px;
+}
+
+/* Paused: the world goes soft and dark behind the menu. */
+body.eden-paused canvas {
+  filter: blur(3px) saturate(0.6) brightness(0.75);
+}
+
+.eden-wheel-cost {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  letter-spacing: 0.03em;
+  text-transform: none;
+  opacity: 0.8;
+}
+
+.eden-wheel-short {
+  opacity: 0.45;
+}
+
+/* ---- Title screen (feel pass C): black, one lantern. Its own look, whatever the UI style. ---- */
+.eden-title {
+  --lamp: 0.8;
+  --font-title: 'Special Elite', 'Courier Prime', monospace;
+  --font-sans: 'Courier Prime', monospace;
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  color: #e9d9bd;
+  background: #020202;
+  transition: opacity 0.8s ease;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.eden-title-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.eden-title-side {
+  position: absolute;
+  top: 50%;
+  left: clamp(20px, 7vw, 120px);
+  width: min(430px, 44vw);
+  transform: translateY(-50%);
+  transition: opacity 0.25s ease;
+}
+
+.eden-title-name {
+  display: flex;
+  align-items: center;
+  height: clamp(34px, 6.2vw, 84px);
+  margin: 0 0 4vh;
+  font: 400 clamp(34px, 6.2vw, 84px) / 1 var(--font-title);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  color: rgb(255 190 110 / calc(0.1 + 0.9 * var(--lamp)));
+  text-shadow: 0 0 calc(30px * var(--lamp)) rgb(255 150 50 / calc(0.55 * var(--lamp)));
+}
+
+/* For one flicker it says something else. */
+.eden-title-whisper {
+  font-size: clamp(20px, 3.5vw, 46px);
+  letter-spacing: 0.05em;
+  color: rgb(214 205 184 / 0.82);
+  text-shadow: none;
+}
+
+.eden-title-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  opacity: calc(0.4 + 0.6 * var(--lamp));
+  transition: opacity 0.4s ease;
+}
+
+.eden-title-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.eden-title-slot {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 2.2em 1fr auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 48px;
+  padding: 8px 14px;
+  font: 400 16px/1.2 var(--font-sans);
+  letter-spacing: 0.05em;
+  text-align: left;
+  color: #e9d9bd;
+  cursor: pointer;
+  background: rgba(255, 170, 80, 0.04);
+  border: 1px solid rgba(255, 180, 90, 0.22);
+  border-radius: 2px;
+  transition:
+    background 0.12s ease,
+    border-color 0.12s ease,
+    transform 0.08s ease;
+}
+
+.eden-title-slot:hover,
+.eden-title-slot:focus-visible {
+  background: rgba(255, 170, 80, 0.13);
+  border-color: rgba(255, 190, 110, 0.75);
+  outline: none;
+}
+
+.eden-title-slot:active {
+  transform: translateY(1px);
+}
+
+.eden-title-latest {
+  border-color: rgba(255, 190, 110, 0.55);
+}
+
+.eden-title-numeral {
+  font: 400 20px/1 var(--font-title);
+  color: #ffb347;
+}
+
+.eden-title-verb {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #ffb347;
+  text-transform: uppercase;
+}
+
+.eden-title-empty .eden-title-what {
+  color: #8d8270;
+}
+
+.eden-title-erase {
+  min-width: 64px;
+  padding: 0 10px;
+  font: 400 11px/1 var(--font-sans);
+  letter-spacing: 0.1em;
+  color: #7d7466;
+  text-transform: uppercase;
+  cursor: pointer;
+  background: none;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 2px;
+}
+
+.eden-title-erase:hover {
+  color: #e8b9a6;
+  border-color: rgba(200, 96, 72, 0.6);
+}
+
+.eden-title-erase.eden-title-armed {
+  color: #ffd9cc;
+  background: rgba(163, 39, 24, 0.45);
+  border-color: #c2523f;
+}
+
+.eden-title-settings {
+  display: block;
+  flex: none;
+  margin-top: 10px;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  color: #b8ab95;
+  text-transform: uppercase;
+}
+
+.eden-title-foot {
+  margin-top: 18px;
+  font: 400 12px/1.3 var(--font-sans);
+  letter-spacing: 0.06em;
+  color: #6f675b;
+}
+
+.eden-title-loading .eden-title-rows {
+  pointer-events: none;
+  opacity: 0;
+}
+
+.eden-title-loading .eden-title-foot {
+  color: #c9b999;
+}
+
+.eden-title-out {
+  pointer-events: none;
+  opacity: 0;
+}
+
+.eden-title-behind .eden-title-side {
+  pointer-events: none;
+  opacity: 0.12;
+}
+
+/* Phones held sideways: everything a little tighter, still thumb-sized. */
+@media (max-height: 480px) {
+  .eden-title-side {
+    width: min(360px, 46vw);
+  }
+
+  .eden-title-name {
+    margin-bottom: 3vh;
+  }
+
+  .eden-title-rows {
+    gap: 6px;
+  }
+
+  .eden-title-slot {
+    min-height: 44px;
+    padding: 6px 12px;
+    font-size: 14px;
+  }
+
+  .eden-title-settings {
+    margin-top: 4px;
+  }
+
+  .eden-title-foot {
+    margin-top: 8px;
+  }
+}
+
+/* Upright: the menu sits under the lantern. */
+@media (max-aspect-ratio: 1/1) {
+  .eden-title-side {
+    top: auto;
+    bottom: 6vh;
+    left: 6vw;
+    width: 88vw;
+    transform: none;
+  }
+
+  .eden-title-name {
+    height: 13vw;
+    font-size: 11vw;
+  }
+
+  .eden-title-whisper {
+    font-size: 6.4vw;
+  }
+}
+
+/* Volume sliders in the menu. */
+.eden-menu-slider {
+  display: grid;
+  grid-template-columns: 6.5em 1fr 3.2em;
+  gap: 12px;
+  align-items: center;
+  cursor: default;
+}
+
+.eden-menu-slider input[type='range'] {
+  width: 100%;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--ui-accent);
+  cursor: pointer;
+}
+
+.eden-menu-slider .eden-menu-value {
+  text-align: right;
+}
+
+@media (max-height: 480px) {
+  .eden-menu-panel {
+    max-height: 94vh;
+    overflow-y: auto;
+  }
+}

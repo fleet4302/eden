@@ -35,6 +35,10 @@ interface Kind {
   fall: number;
   /** How far they wander (m) and how fast. */
   wander: [number, number];
+  /** 0 round dot, 1 butterfly (flapping wings), 2 dragonfly, 3 fish shadow. */
+  shape?: number;
+  /** Kept at this height (m) instead of filling the box: fish just under the sea surface. */
+  flatY?: number;
 }
 
 const KINDS = {
@@ -74,6 +78,37 @@ const KINDS = {
     fall: 0.35,
     wander: [1.2, 0.3],
   },
+  butterflies: {
+    count: 14,
+    box: [34, 3],
+    size: 120,
+    color: '#b9b29c',
+    glow: false,
+    fall: 0,
+    wander: [2.2, 0.45],
+    shape: 1,
+  },
+  dragonflies: {
+    count: 10,
+    box: [36, 3],
+    size: 130,
+    color: '#27383a',
+    glow: false,
+    fall: 0,
+    wander: [3.2, 0.9],
+    shape: 2,
+  },
+  fish: {
+    count: 26,
+    box: [60, 1],
+    size: 300,
+    color: '#0b1414',
+    glow: false,
+    fall: 0,
+    wander: [3.5, 0.22],
+    shape: 3,
+    flatY: -0.55,
+  },
 } as const satisfies Record<string, Kind>;
 export type AmbientKind = keyof typeof KINDS;
 
@@ -85,6 +120,8 @@ const vertexShader = /* glsl */ `
   uniform float uFall;
   uniform vec2 uWander;
   uniform float uScale;
+  uniform float uFlat;
+  uniform float uFlatY;
   varying vec3 vWorldPos;
   varying float vSeed;
   void main() {
@@ -99,6 +136,7 @@ const vertexShader = /* glsl */ `
     vec3 box = vec3(uBox.x, uBox.y, uBox.x);
     vec3 centre = cameraPosition + vec3(0.0, uBox.y * 0.25, 0.0);
     vec3 w = mod(p - centre + box * 0.5, box) - box * 0.5 + centre;
+    if (uFlat > 0.5) w.y = uFlatY;
     vWorldPos = w;
     vSeed = seed.x;
     vec4 mv = viewMatrix * vec4(w, 1.0);
@@ -114,6 +152,7 @@ const fragmentShader = /* glsl */ `
   uniform float uGlow;
   uniform float uTime;
   uniform vec2 uBox;
+  uniform float uShape;
   varying vec3 vWorldPos;
   varying float vSeed;
   ${EDEN_FOG_GLSL}
@@ -121,9 +160,26 @@ const fragmentShader = /* glsl */ `
     vec2 c = gl_PointCoord - 0.5;
     float d = length(c);
     if (d > 0.5) discard;
+    if (uShape > 2.5) {
+      // A fish shadow: a soft dark lozenge, turned a different way per fish.
+      float a = vSeed * 6.28 + sin(uTime * 0.3 + vSeed * 20.0) * 0.5;
+      vec2 q = vec2(c.x * cos(a) + c.y * sin(a), -c.x * sin(a) + c.y * cos(a));
+      if (length(vec2(q.x, q.y * 3.2)) > 0.42) discard;
+    } else if (uShape > 1.5) {
+      // A dragonfly: a thin body and two pairs of wings.
+      bool body = abs(c.x) < 0.035 && abs(c.y) < 0.42;
+      bool wings = abs(c.x) < 0.4 && (abs(c.y + 0.16) < 0.035 || abs(c.y + 0.04) < 0.03);
+      if (!body && !wings) discard;
+    } else if (uShape > 0.5) {
+      // A butterfly: two wings that close and open.
+      float f = 0.25 + 0.75 * abs(sin(uTime * 11.0 + vSeed * 50.0));
+      vec2 q = vec2(abs(c.x) / f - 0.2, c.y);
+      if (length(q) > 0.2 || abs(c.x) < 0.012) discard;
+    }
     float edge = 1.0 - smoothstep(uBox.x * 0.36, uBox.x * 0.5, length(vWorldPos.xz - cameraPosition.xz));
     float a = uAmount * edge;
     vec3 col = uColor;
+    if (uShape > 2.5) a *= 0.5;
     if (uGlow > 0.5) {
       // Fireflies blink, each on its own beat, and are bright enough to bloom.
       float blink = smoothstep(0.55, 0.95, sin(uTime * (1.2 + vSeed) + vSeed * 90.0));
@@ -162,6 +218,10 @@ export function ambientMix(
     fireflies: dry || dead ? 0 : low * night * Math.min(1, wet + woods * 0.9 + lush),
     leaves: woods * (biome === Biome.AncientForest ? 1 : 0.3),
     ash: dead,
+    butterflies: dry || dead ? 0 : low * daylight * Math.min(1, lush * 2.4 + woods * 0.4),
+    dragonflies: dry || dead ? 0 : low * daylight * wet,
+    // Fish show in the shallows by the sea (the points sit just under sea level).
+    fish: height < 12 && height > -2 ? 0.55 + 0.45 * daylight : 0,
   };
 }
 
@@ -186,6 +246,9 @@ function makePoints(kind: Kind, salt: number): Points<BufferGeometry, ShaderMate
       uGlow: { value: kind.glow ? 1 : 0 },
       uAmount: { value: 0 },
       uScale: { value: 1 },
+      uShape: { value: kind.shape ?? 0 },
+      uFlat: { value: kind.flatY === undefined ? 0 : 1 },
+      uFlatY: { value: kind.flatY ?? 0 },
     },
     transparent: true,
     depthWrite: false,
@@ -216,6 +279,9 @@ export class Ambient {
     fireflies: 0,
     leaves: 0,
     ash: 0,
+    butterflies: 0,
+    dragonflies: 0,
+    fish: 0,
   };
   private readonly birds: Bird[] = [];
   private readonly birdMaterial: ShaderMaterial;
@@ -230,6 +296,9 @@ export class Ambient {
       fireflies: makePoints(KINDS.fireflies, 2),
       leaves: makePoints(KINDS.leaves, 3),
       ash: makePoints(KINDS.ash, 4),
+      butterflies: makePoints(KINDS.butterflies, 5),
+      dragonflies: makePoints(KINDS.dragonflies, 6),
+      fish: makePoints(KINDS.fish, 7),
     };
     for (const p of Object.values(this.points)) this.group.add(p);
 

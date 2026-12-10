@@ -12,7 +12,8 @@ import {
 export const MAX_POINT_LIGHTS = 8;
 
 /** Look knobs measured in taste/dredge-world: facet 0.32, wrap 0.5. */
-export const EDEN_LOOK = { facetStrength: 0.32, wrap: 0.5, shadowStrength: 0.55 };
+// M6 gritty pass: harder facets and shadows (was 0.32 / 0.55) and grime on every surface.
+export const EDEN_LOOK = { facetStrength: 0.46, wrap: 0.42, shadowStrength: 0.74, grime: 0.3 };
 
 /**
  * ONE set of atmosphere uniforms shared (by reference) by every material: terrain, props,
@@ -27,6 +28,8 @@ export const edenUniforms = {
   uFacetStrength: { value: EDEN_LOOK.facetStrength },
   uWrap: { value: EDEN_LOOK.wrap },
   uShadowStrength: { value: EDEN_LOOK.shadowStrength },
+  /** How dark the stains and damp patches on surfaces get (0 = clean). */
+  uGrime: { value: EDEN_LOOK.grime },
   /** Shadows fade out between these distances from the camera (x = start, y = end). */
   uShadowFade: { value: new Vector3(70, 88, 0) },
   uSaturation: { value: 1 },
@@ -157,6 +160,24 @@ const fragmentShader = /* glsl */ `
   #include <shadowmask_pars_fragment>
   ${EDEN_FOG_GLSL}
   ${EDEN_POINT_LIGHTS_GLSL}
+  uniform float uGrime;
+  float grimeHash(vec3 p) {
+    p = fract(p * 0.3183099 + 0.1);
+    p *= 17.0;
+    return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+  }
+  /** Smooth 3D value noise, 0..1. */
+  float grimeNoise(vec3 x) {
+    vec3 i = floor(x);
+    vec3 f = fract(x);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(mix(grimeHash(i), grimeHash(i + vec3(1, 0, 0)), f.x),
+          mix(grimeHash(i + vec3(0, 1, 0)), grimeHash(i + vec3(1, 1, 0)), f.x), f.y),
+      mix(mix(grimeHash(i + vec3(0, 0, 1)), grimeHash(i + vec3(1, 0, 1)), f.x),
+          mix(grimeHash(i + vec3(0, 1, 1)), grimeHash(i + vec3(1, 1, 1)), f.x), f.y),
+      f.z);
+  }
   void main() {
     vec3 N = normalize(vWorldNormal);
     float ndl = dot(N, uSunDir);
@@ -169,6 +190,11 @@ const fragmentShader = /* glsl */ `
     vec3 albedo = vColor * uTint;
     // F2: darker towards the base (wet rock at the waterline, grounded props).
     albedo *= mix(uHeightGradient.z, 1.0, smoothstep(uHeightGradient.x, uHeightGradient.y, vWorldPos.y));
+    // Grime: slow dark stains across everything, heavier low down and in hollows facing away
+    // from the sky, so nothing looks freshly made.
+    float stain = grimeNoise(vWorldPos * 0.11) * 0.65 + grimeNoise(vWorldPos * 0.43 + 7.3) * 0.35;
+    float dirt = smoothstep(0.38, 0.72, stain) * (0.6 + 0.4 * (1.0 - clamp(N.y, 0.0, 1.0)));
+    albedo *= 1.0 - uGrime * dirt;
     vec3 col = albedo * (ambient + uSunColor * facet * shadow);
     // Night flattens colour towards grey (measured: turf #7d5c3b → #2d2a26).
     col = mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, uSaturation);

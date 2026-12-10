@@ -1,0 +1,12 @@
+Sounds in this folder are recordings by Kenney (www.kenney.nl), released under
+Creative Commons Zero (CC0 1.0): free to use, no attribution required. Credited anyway.
+
+  step-*, dig, pat, chop, knock, plank, mine, thud, clink, metal   Kenney "Impact Sounds"
+  creak, door-*, cloth, take, pack-*, craft, latch, page           Kenney "RPG Audio"
+  ui-*                                                              Kenney "Interface Sounds"
+
+Converted to mono MP3 for size; otherwise unchanged. Fetched from the GitHub mirrors
+Boyquotes/kenney-impact-sounds-for-godot, Boyquotes/kenney-rpg-audio-for-godot and
+Calinou/kenney-interface-sounds (each carries the CC0 licence text).
+
+Wind, sea, crickets, and the title screen's sputter and sting are generated in code.

@@ -2,7 +2,15 @@ import { Color, Vector3 } from 'three';
 import { PALETTE } from '../data/palette';
 import { edenUniforms } from './edenLit';
 import type { Sky } from './sky';
-import { advanceTime, sampleTimeOfDay, wrap01, type Rgb, type TodState } from './todSample';
+import { MOOD, moodState } from '../data/mood';
+import {
+  advanceTime,
+  applyMood,
+  sampleTimeOfDay,
+  wrap01,
+  type Rgb,
+  type TodState,
+} from './todSample';
 import type { Water } from './water';
 
 /** Fog reaches 99% at `cutoff` metres when density = (−ln 0.01)^(1/power) / cutoff. */
@@ -23,6 +31,8 @@ export class TimeOfDay {
   /** Debug multiplier on fog density. */
   fogScale = 1;
   state: TodState = sampleTimeOfDay(this.t);
+  /** Sea-fog boost before the mood's mist is added (debug slider). */
+  seaFog = 0.15;
   readonly lightDir = new Vector3();
   private readonly moonColor = new Color(PALETTE.world.moon);
 
@@ -41,7 +51,7 @@ export class TimeOfDay {
 
   /** Write all uniforms. `viewDistance` caps the fog so it always hides the chunk edge (08 F8). */
   apply(viewDistance: number): TodState {
-    const s = sampleTimeOfDay(this.t);
+    const s = applyMood(sampleTimeOfDay(this.t), moodState.dread);
     this.state = s;
     const u = edenUniforms;
     this.lightDir.set(s.lightDir[0], s.lightDir[1], s.lightDir[2]);
@@ -56,6 +66,9 @@ export class TimeOfDay {
     u.uFogPower.value = 2 + 3 * Math.min(1, Math.max(0, (s.fogCutoff - 120) / 90));
     u.uFogDensity.value =
       (fog99(u.uFogPower.value) / Math.min(s.fogCutoff, viewDistance)) * this.fogScale;
+
+    // Low mist hugs the ground and the sea.
+    u.uFogHeightBoost.value = this.seaFog + MOOD.mist * moodState.dread;
 
     // Far land shows as silhouettes on clear days and all but vanishes in the night murk.
     u.uFarHaze.value.x = 0.1 + 0.65 * Math.min(1, Math.max(0, (s.fogCutoff - 120) / 300));

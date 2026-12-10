@@ -1,4 +1,6 @@
 import { CONFIG } from '../data/config';
+import type { SavedPiece } from '../building/BuildStore';
+import type { SavedInventory } from '../gameplay/Inventory';
 import type { ChunkEdit } from '../world/edits';
 import type { SavedBody } from '../physics/PhysicsWorld';
 import type { WaterChunk } from '../world/waterSim';
@@ -17,6 +19,14 @@ export interface SaveMeta {
   time: number;
   /** Loose physics objects (logs, crates). Absent in saves made before M4.3. */
   bodies?: SavedBody[];
+  /** Buildings (M7): the building clock and every placed piece. */
+  build?: { clock: number; pieces: SavedPiece[] };
+  /** Pack and hotbar (M8). */
+  inv?: SavedInventory;
+  /** Plants and rocks already gathered (M8): rounded positions. */
+  gathered?: string[];
+  /** Recipes already looked at in the crafting list (the rest show as new). */
+  recipesViewed?: string[];
 }
 
 /** Where saves live. One world per seed (user, M3). */

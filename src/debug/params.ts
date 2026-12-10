@@ -14,6 +14,12 @@ export interface UrlParams {
   flySpeed: number;
   /** Force touch controls on (1) or off (0); null = detect. */
   touch: boolean | null;
+  /** Start with this digging tool (dev and tests), e.g. ?tool=bore. */
+  tool: string | null;
+  /** The URL names a seed (tests and links skip the title screen). */
+  seedGiven: boolean;
+  /** Force the title screen on (1) or off (0); null = shown unless a seed is given. */
+  title: boolean | null;
 }
 
 function num(v: string | null): number | null {
@@ -41,5 +47,8 @@ export function parseParams(search: string): UrlParams {
     fly: num(p.get('fly')),
     flySpeed: Math.max(1, num(p.get('flyspeed')) ?? 160),
     touch: bool(p.get('touch')),
+    tool: p.get('tool'),
+    seedGiven: num(p.get('seed')) !== null,
+    title: bool(p.get('title')),
   };
 }

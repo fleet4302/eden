@@ -9,6 +9,9 @@ describe('parseParams', () => {
       shot: null,
       time: null,
       touch: null,
+      tool: null,
+      seedGiven: false,
+      title: null,
       debug: false,
       nofog: false,
       perf: null,
@@ -28,6 +31,9 @@ describe('parseParams', () => {
       fly: 5000,
       flySpeed: 80,
       touch: null,
+      tool: null,
+      seedGiven: true,
+      title: null,
     });
   });
   it('clamps time and ignores junk', () => {

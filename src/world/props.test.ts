@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Biome } from '../data/terrain';
 import { WorldGen } from './density';
-import { GRASS_STRIDE, PROP_STRIDE, PropType, placeProps } from './props';
+import { GRASS_STRIDE, GroundCover, PROP_STRIDE, PropType, placeProps } from './props';
 import { NO_WATER } from './rivers';
 
 const seed = 1337;
@@ -87,4 +87,34 @@ describe('placeProps', () => {
     expect(grassland.grass).toBeGreaterThan(400);
     expect(desert.grass).toBeLessThan(grassland.grass / 6);
   });
+
+  it('reeds stand by fresh water or in marsh, shells on the beach, flowers inland', () => {
+    const seen = [0, 0, 0, 0, 0, 0, 0, 0];
+    for (let cz = -60; cz <= 60; cz += 3)
+      for (let cx = -60; cx <= 60; cx += 3) {
+        const col = gen.sampleColumn(cx, cz);
+        const g = placeProps(seed, col).grass;
+        for (let i = 0; i < g.length; i += GRASS_STRIDE) {
+          const kind = g[i + 5]!;
+          seen[kind]!++;
+          const x = Math.round(cx * 32 + g[i]!);
+          const z = Math.round(cz * 32 + g[i + 2]!);
+          const c = gen.sampleClimate(x, z);
+          if (kind === GroundCover.Shells) expect(c.height).toBeLessThan(2.4);
+          if (kind === GroundCover.Flowers || kind === GroundCover.Heather)
+            expect(c.height).toBeGreaterThanOrEqual(2.4);
+          if (kind === GroundCover.Reeds) {
+            const si = Math.round(g[i]!) + 1 + (Math.round(g[i + 2]!) + 1) * 34;
+            const marsh = col.biome[si] === Biome.Marsh;
+            const wet = [si - 1, si + 1, si - 34, si + 34].some(
+              (q) => (col.water[q] ?? NO_WATER) > (col.height[q] ?? 0),
+            );
+            expect(wet || marsh).toBe(true);
+          }
+        }
+      }
+    expect(seen[GroundCover.Shells]).toBeGreaterThan(5);
+    expect(seen[GroundCover.Flowers]! + seen[GroundCover.Heather]!).toBeGreaterThan(50);
+    expect(seen[GroundCover.Reeds]).toBeGreaterThan(10);
+  }, 30000);
 });

@@ -1,4 +1,5 @@
 import type { InputState } from '../core/input';
+import { isTap, stickSprints } from '../gameplay/useTarget';
 
 /** Pixels of stick travel for full speed. */
 const STICK_RANGE = 56;
@@ -29,6 +30,9 @@ export class TouchControls {
   private lookId = -1;
   private lookX = 0;
   private lookY = 0;
+  private lookX0 = 0;
+  private lookY0 = 0;
+  private lookT0 = 0;
   private sprint = false;
   private lastJump = -1e9;
 
@@ -57,16 +61,13 @@ export class TouchControls {
     );
     const top = document.createElement('div');
     top.className = 'eden-touch-top';
-    const sprint = this.button('Sprint', 'eden-tb-small');
-    sprint.addEventListener('pointerdown', (e) => {
-      e.stopPropagation();
-      e.preventDefault();
-      this.sprint = !this.sprint;
-      sprint.classList.toggle('eden-tb-on', this.sprint);
-      if (this.sprint) input.press('TouchSprint');
-      else input.release('TouchSprint');
-    });
-    top.append(sprint, this.hold('View', 'TouchCam', 'eden-tb-small'));
+    top.append(
+      this.hold('Turn', 'TouchTurn', 'eden-tb-small eden-tb-build'),
+      this.hold('Type', 'TouchType', 'eden-tb-small eden-tb-build'),
+      this.hold('Menu', 'TouchMenu', 'eden-tb-small'),
+      this.hold('Pack', 'TouchPack', 'eden-tb-small'),
+      this.hold('Build', 'TouchBuild', 'eden-tb-small'),
+    );
     this.el.append(right, top);
   }
 
@@ -120,8 +121,9 @@ export class TouchControls {
       this.setStick(0, 0);
     } else if (this.lookId < 0) {
       this.lookId = e.pointerId;
-      this.lookX = e.clientX;
-      this.lookY = e.clientY;
+      this.lookX = this.lookX0 = e.clientX;
+      this.lookY = this.lookY0 = e.clientY;
+      this.lookT0 = e.timeStamp;
     }
   }
 
@@ -148,6 +150,12 @@ export class TouchControls {
       this.setStick(0, 0);
     } else if (e.pointerId === this.lookId) {
       this.lookId = -1;
+      // A quick touch that went nowhere is a tap on whatever is under the finger.
+      if (
+        e.type === 'pointerup' &&
+        isTap(e.clientX - this.lookX0, e.clientY - this.lookY0, e.timeStamp - this.lookT0)
+      )
+        this.input.tap = { x: e.clientX, y: e.clientY };
     }
   }
 
@@ -159,6 +167,13 @@ export class TouchControls {
     }
     this.input.stickX = x;
     this.input.stickY = -y;
+    // Pushed to the rim: run.
+    const run = stickSprints(x, -y);
+    if (run !== this.sprint) {
+      this.sprint = run;
+      if (run) this.input.press('TouchSprint');
+      else this.input.release('TouchSprint');
+    }
     this.knob.style.transform = `translate(${x * STICK_RANGE}px, ${y * STICK_RANGE}px)`;
   }
 

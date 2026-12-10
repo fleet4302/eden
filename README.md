@@ -34,9 +34,23 @@ The game builds, starts a local LAN server, and opens in your browser. Any phone
 | Fill terrain | Hold **Right Mouse** | Hold **Fill** |
 | Cycle fill material | Mouse wheel | Tap material pill |
 | First / Third person | `F5` | **View** |
+| Build mode on/off | `B` | **Build** |
+| Place piece (hold to keep placing) | left mouse | **Dig** |
+| Build wheel (pick a group) | hold right mouse, push toward it | **Fill**, then tap |
+| Next type in the group | `F` or mouse wheel | **Type** |
+| Turn the piece | `R` | **Turn** |
+| Open / close a door | `E`, or click it | tap **Dig** on it |
+| Hit a plant or rock (gather) | hold left mouse on it | hold **Dig** on it |
+| Pick up a log, reeds, shells, flowers | `E` | **Use** |
+| Pack and crafting | `Tab` or `I` (drag items, right-click or `R` to turn; **Sort**; tap a recipe to make it) | **Pack** (drag items, **Turn**, **Sort**, **Close**) |
+| Menu and settings (UI style, quality, look speed) | `Esc` or `P` | **Menu** |
+| Hotbar slot | `1` to `6` | tap the slot |
+| Starter tools _(dev)_ | `K` | - |
 | Toggle debug fly cam _(dev)_ | `V` | Double-tap **Jump** |
 | Drop physics log / crate _(dev)_ | `G` / `H` | Debug GUI (`?debug=1`) |
 | Toggle perf HUD | `` ` `` (backtick) or `?perf=1` | `?perf=1` |
+
+Digging with bare hands is slow and cannot break rock; better shovels come with crafting. In build mode pick **Hammer** on the wheel to remove pieces. `npm run buildtest` builds a hut and checks it. Pieces go up as twig for sticks; the Hammer group has an upgrade type (wood for planks, then stone) and a remove type. Workbench and furnace are placed from the Station group.
 
 Worlds autosave to IndexedDB every 30 seconds and whenever you switch/close the tab.
 

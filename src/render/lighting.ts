@@ -99,7 +99,11 @@ export class PointLightPool {
     this.sources.delete(src);
   }
 
-  update(camPos: Vector3, lampStrength: number): void {
+  /**
+   * `time` (seconds) drives a slow, uneven flicker so every lamp looks like a flame that might
+   * go out (M6).
+   */
+  update(camPos: Vector3, lampStrength: number, time = 0): void {
     const score = (s: LightSource) =>
       Math.max(0, s.position.distanceTo(camPos) - s.range) - (s.priority ?? 0) * 50;
     this.sorted = [...this.sources].sort((a, b) => score(a) - score(b));
@@ -112,7 +116,12 @@ export class PointLightPool {
         continue;
       }
       pos[i]!.set(s.position.x, s.position.y, s.position.z, s.range);
-      col[i]!.copy(s.color).multiplyScalar(s.intensity * lampStrength);
+      const ph = s.position.x * 0.7 + s.position.z * 1.3;
+      const flicker =
+        0.86 +
+        0.08 * Math.sin(time * 9.1 + ph) +
+        0.06 * Math.sin(time * 23.7 + ph * 2.1) * Math.sin(time * 1.9 + ph);
+      col[i]!.copy(s.color).multiplyScalar(s.intensity * lampStrength * flicker);
     }
   }
 }

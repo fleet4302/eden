@@ -32,11 +32,22 @@ export const PROP_SOLID: readonly { radius: number; height: number }[] = [
 ];
 /** Floats per prop: x, y, z (x/z local to the column, y world), yaw, scale, type. */
 export const PROP_STRIDE = 6;
-/** Floats per grass tuft: x, y, z, yaw, scale, tint (0 turf, 1 green, 2 dry, 3 ash). */
+/**
+ * Floats per grass tuft: x, y, z, yaw, scale, kind. Kinds 0–3 are grass (turf, green, dry, ash);
+ * the rest are the other small ground cover drawn the same way, near the camera only.
+ */
 export const GRASS_STRIDE = 6;
-export const GRASS_TINTS = 4;
+export const GroundCover = {
+  Flowers: 4,
+  Reeds: 5,
+  Shells: 6,
+  Heather: 7,
+} as const;
+export const GRASS_TINTS = 8;
 
-const TAG = { prop: 0xb1, grass: 0xb2 } as const;
+const TAG = { prop: 0xb1, grass: 0xb2, patch: 0xb3 } as const;
+/** Flowers grow in patches this wide (m). */
+const PATCH = 8;
 /** Props are tried on a 4 m grid, grass on a 1 m grid (jittered). */
 const PROP_CELL = 4;
 const GRASS_CELL = 1.0;
@@ -46,9 +57,10 @@ const TABLE: Record<number, { p: number; mix: [number, number][]; grass: number;
   [Biome.Grassland]: {
     p: 0.05,
     mix: [
-      [PropType.Oak, 55],
-      [PropType.Bush, 30],
+      [PropType.Oak, 43],
+      [PropType.Bush, 28],
       [PropType.Rock, 15],
+      [PropType.Dead, 14],
     ],
     grass: 0.85,
     tint: 0,
@@ -76,9 +88,10 @@ const TABLE: Record<number, { p: number; mix: [number, number][]; grass: number;
   [Biome.AncientForest]: {
     p: 0.42,
     mix: [
-      [PropType.Oak, 40],
-      [PropType.Ancient, 33],
-      [PropType.Bush, 22],
+      [PropType.Oak, 35],
+      [PropType.Ancient, 31],
+      [PropType.Bush, 20],
+      [PropType.Dead, 9],
       [PropType.Rock, 5],
     ],
     grass: 0.4,
@@ -97,8 +110,9 @@ const TABLE: Record<number, { p: number; mix: [number, number][]; grass: number;
   [Biome.PineHighland]: {
     p: 0.3,
     mix: [
-      [PropType.Pine, 80],
+      [PropType.Pine, 70],
       [PropType.Rock, 15],
+      [PropType.Dead, 10],
       [PropType.Bush, 5],
     ],
     grass: 0.22,
@@ -204,17 +218,37 @@ export function placeProps(seed: number, col: ColumnData): ColumnProps {
       const s = Math.round(lx) + PAD_LO + (Math.round(lz) + PAD_LO) * N;
       if (col.water[s] !== NO_WATER) continue;
       const h = col.height[s]!;
-      if (h < 2.6 || col.slope[s]! > 0.6) continue;
-      const t = TABLE[col.biome[s]!];
-      if (!t || h01(seed, gx, gz, TAG.grass, 2) >= t.grass) continue;
-      grass.push(
-        lx,
-        heightAt(col, lx, lz) - 0.06,
-        lz,
-        h01(seed, gx, gz, TAG.grass, 3) * Math.PI * 2,
-        0.7 + 0.7 * h01(seed, gx, gz, TAG.grass, 4),
-        t.tint,
-      );
+      if (h < 0.4 || col.slope[s]! > 0.6) continue;
+      const biome = col.biome[s]!;
+      const yaw = h01(seed, gx, gz, TAG.grass, 3) * Math.PI * 2;
+      const size = 0.7 + 0.7 * h01(seed, gx, gz, TAG.grass, 4);
+      const small = h01(seed, gx, gz, TAG.grass, 5);
+      // Fresh water within a metre: reeds crowd the bank (and dot the marsh).
+      // Open water: the surface stands above the ground there.
+      const wet = (i: number) => (col.water[i] ?? NO_WATER) > (col.height[i] ?? 0);
+      const bank = wet(s - 1) || wet(s + 1) || wet(s - N) || wet(s + N);
+      let kind = -1;
+      if (h < 2.4) {
+        // The strand line: shells and scraps of kelp.
+        if (small < 0.014) kind = GroundCover.Shells;
+        else if (bank && h > 0.8 && small < 0.5) kind = GroundCover.Reeds;
+      } else if (bank ? small < 0.6 : biome === Biome.Marsh && small < 0.07) {
+        kind = GroundCover.Reeds;
+      } else if (
+        (biome === Biome.Grassland || biome === Biome.Moor || biome === Biome.AncientForest) &&
+        small < 0.3 &&
+        h01(seed, Math.floor((wx + lx) / PATCH), Math.floor((wz + lz) / PATCH), TAG.patch, 0) <
+          (biome === Biome.Moor ? 0.3 : 0.16)
+      ) {
+        kind = biome === Biome.Moor ? GroundCover.Heather : GroundCover.Flowers;
+      }
+      if (kind < 0) {
+        if (h < 2.6) continue;
+        const t = TABLE[biome];
+        if (!t || h01(seed, gx, gz, TAG.grass, 2) >= t.grass) continue;
+        kind = t.tint;
+      }
+      grass.push(lx, heightAt(col, lx, lz) - 0.06, lz, yaw, size, kind);
     }
   return { props: new Float32Array(props), grass: new Float32Array(grass) };
 }

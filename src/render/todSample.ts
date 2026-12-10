@@ -1,3 +1,4 @@
+import { MOOD } from '../data/mood';
 import { DAY_CYCLE, SUN, TIME_OF_DAY, type TodKeyframe } from '../data/timeOfDay';
 
 export type Rgb = [number, number, number];
@@ -160,6 +161,61 @@ export function sampleTimeOfDay(tIn: number): TodState {
 }
 
 /** Advance day fraction t by dt real seconds: day and night run at different speeds (07 Q3). */
+const lum = (c: Rgb) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+
+/** Drain a colour toward a cold grey of the same brightness; warm colours resist. */
+function drain(c: Rgb, amount: number): Rgb {
+  const l = lum(c);
+  const m = Math.max(c[0], c[1], c[2], 1e-5);
+  // 0 for greys and blues, toward 1 for reds and ambers.
+  const warm = Math.min(1, Math.max(0, (c[0] - c[2]) / m));
+  const f = amount * MOOD.drain * (1 - MOOD.warmKeep * warm);
+  const t = MOOD.sickTint;
+  const b = 1 - MOOD.blood * amount * warm;
+  return [
+    c[0] + (l * t[0] - c[0]) * f,
+    (c[1] + (l * t[1] - c[1]) * f) * b,
+    (c[2] + (l * t[2] - c[2]) * f) * b,
+  ];
+}
+
+/**
+ * Apply the gritty pass to a sampled atmosphere (see data/mood.ts). `dread` 0 returns the
+ * state unchanged; 1 is the full look. Changes the state in place and returns it.
+ */
+export function applyMood(s: TodState, dread: number): TodState {
+  const d = Math.min(1, Math.max(0, dread));
+  if (d === 0) return s;
+  const night = s.stars;
+  const k = d * (1 - MOOD.nightSpare * night);
+  s.zenith = scale(drain(s.zenith, d), 1 - MOOD.dimFog * k);
+  // The horizon is the fog colour: both read s.fog, so they still match exactly.
+  s.fog = scale(drain(s.fog, d), 1 - MOOD.dimFog * k);
+  s.cloud = scale(drain(s.cloud, d), 1 - MOOD.dimCloud * k);
+  s.cloudCover = Math.min(0.94, s.cloudCover + MOOD.cloudCover * d);
+  s.sun = scale(drain(s.sun, d * 0.5), (1 - MOOD.dimKey * d) * (1 - MOOD.dimNight * d * night));
+  s.hemiSky = scale(drain(s.hemiSky, d), 1 - MOOD.dimSky * k);
+  s.hemiGround = scale(s.hemiGround, 1 - MOOD.dimGround * k);
+  s.saturation *= 1 - MOOD.desaturate * d;
+  s.fogCutoff = Math.max(
+    Math.min(s.fogCutoff, MOOD.fogFloor),
+    s.fogCutoff * (1 - MOOD.fogNear * d),
+  );
+  const ink = (c: Rgb): Rgb => {
+    const l = lum(c);
+    const f = MOOD.waterInk * d;
+    return scale(
+      [c[0] + (l * 0.5 - c[0]) * f, c[1] + (l * 0.78 - c[1]) * f, c[2] + (l * 0.7 - c[2]) * f],
+      1 - MOOD.dimWater * d,
+    );
+  };
+  s.waterShoal = ink(s.waterShoal);
+  s.waterCoastal = ink(s.waterCoastal);
+  s.waterDeep = ink(s.waterDeep);
+  s.foam = scale(drain(s.foam, d), 1 - 0.18 * d);
+  return s;
+}
+
 export function advanceTime(t: number, dt: number): number {
   const { dayStart, dayEnd, daySeconds, nightSeconds } = DAY_CYCLE;
   const tt = wrap01(t);

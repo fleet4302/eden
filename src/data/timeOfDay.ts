@@ -48,7 +48,8 @@ const NIGHT = {
   cloud: '#222126',
   // 02 lists ~65 m, but at that range the lighthouse shot (02 §5 #4) is a blank wall.
   fogCutoff: 120,
-  level: 0.58,
+  // M6: darker nights (was 0.58); lamps and the beam are the only comfort.
+  level: 0.56,
   keyShare: 0.2,
   saturation: 0.28,
   stars: 1,

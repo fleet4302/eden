@@ -45,6 +45,9 @@ export class TerrainCollider {
   private tris = new Float64Array(9 * 256);
   private triCount = 0;
 
+  /** More things to collide with than the terrain: buildings (M7). */
+  readonly extra: ChunkGeometrySource[] = [];
+
   constructor(private readonly source: ChunkGeometrySource) {}
 
   private gridFor(positions: Float32Array, vertexCount: number): TriGrid {
@@ -75,35 +78,54 @@ export class TerrainCollider {
     for (let cz = cz0; cz <= cz1; cz++)
       for (let cy = cy0; cy <= cy1; cy++)
         for (let cx = cx0; cx <= cx1; cx++) {
-          const chunk = this.source.chunkTriangles(cx, cy, cz);
-          if (!chunk) continue;
-          const ox = cx * C;
-          const oy = cy * C;
-          const oz = cz * C;
-          const P = chunk.positions;
-          this.gridFor(P, chunk.vertexCount).query(
-            minX - ox,
-            minY - oy,
-            minZ - oz,
-            maxX - ox,
-            maxY - oy,
-            maxZ - oz,
-            (o) => {
-              if ((this.triCount + 1) * 9 > this.tris.length) {
-                const grown = new Float64Array(this.tris.length * 2);
-                grown.set(this.tris);
-                this.tris = grown;
-              }
-              const T = this.tris;
-              const b = this.triCount++ * 9;
-              for (let v = 0; v < 3; v++) {
-                T[b + v * 3] = P[o + v * 3]! + ox;
-                T[b + v * 3 + 1] = P[o + v * 3 + 1]! + oy;
-                T[b + v * 3 + 2] = P[o + v * 3 + 2]! + oz;
-              }
-            },
-          );
+          this.gatherChunk(this.source, cx, cy, cz, minX, minY, minZ, maxX, maxY, maxZ);
+          for (const s of this.extra)
+            this.gatherChunk(s, cx, cy, cz, minX, minY, minZ, maxX, maxY, maxZ);
         }
+  }
+
+  private gatherChunk(
+    source: ChunkGeometrySource,
+    cx: number,
+    cy: number,
+    cz: number,
+    minX: number,
+    minY: number,
+    minZ: number,
+    maxX: number,
+    maxY: number,
+    maxZ: number,
+  ): void {
+    {
+      const chunk = source.chunkTriangles(cx, cy, cz);
+      if (!chunk) return;
+      const ox = cx * C;
+      const oy = cy * C;
+      const oz = cz * C;
+      const P = chunk.positions;
+      this.gridFor(P, chunk.vertexCount).query(
+        minX - ox,
+        minY - oy,
+        minZ - oz,
+        maxX - ox,
+        maxY - oy,
+        maxZ - oz,
+        (o) => {
+          if ((this.triCount + 1) * 9 > this.tris.length) {
+            const grown = new Float64Array(this.tris.length * 2);
+            grown.set(this.tris);
+            this.tris = grown;
+          }
+          const T = this.tris;
+          const b = this.triCount++ * 9;
+          for (let v = 0; v < 3; v++) {
+            T[b + v * 3] = P[o + v * 3]! + ox;
+            T[b + v * 3 + 1] = P[o + v * 3 + 1]! + oy;
+            T[b + v * 3 + 2] = P[o + v * 3 + 2]! + oz;
+          }
+        },
+      );
+    }
   }
 
   /** Nearest terrain hit along a ray (direction must be unit length), or null. */

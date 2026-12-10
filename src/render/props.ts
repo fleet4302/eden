@@ -5,6 +5,7 @@ import {
   Group,
   IcosahedronGeometry,
   InstancedMesh,
+  Mesh,
   Matrix4,
   Quaternion,
   Sphere,
@@ -201,6 +202,108 @@ function tuft(hex: string, salt: number): BufferGeometry {
   return out;
 }
 
+/** One thin upright triangle (a stem or blade) from the ground at (x, z), leaning outward. */
+function blade(v: number[], x: number, z: number, a: number, w: number, h: number, lean: number) {
+  const cx = Math.cos(a);
+  const cz = Math.sin(a);
+  v.push(x - cz * w, 0, z + cx * w, x + cz * w, 0, z - cx * w, x + cx * lean, h, z + cz * lean);
+}
+
+/** A flat-ish diamond (flower head, seed head) centred at a point. */
+function head(v: number[], x: number, y: number, z: number, r: number, tall: number) {
+  v.push(x - r, y, z, x + r, y, z, x, y + tall, z + r * 0.4);
+  v.push(x, y, z - r, x, y, z + r, x + r * 0.4, y + tall, z);
+}
+
+function fromTriangles(v: number[], hex: string, salt: number): BufferGeometry {
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(v), 3));
+  return painted(g, hex, salt);
+}
+
+function upNormals(g: BufferGeometry): BufferGeometry {
+  const n = g.getAttribute('normal');
+  for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
+  return g;
+}
+
+/** A clump of small flowers on thin stems. */
+function flowers(stemHex: string, headHex: string, salt: number, bushy: boolean): BufferGeometry {
+  const stems: number[] = [];
+  const heads: number[] = [];
+  const n = bushy ? 9 : 6;
+  for (let i = 0; i < n; i++) {
+    const r = (k: number) => hash32(salt, i, k) / 4294967296;
+    const a = r(0) * Math.PI * 2;
+    const d = 0.05 + 0.3 * r(1);
+    const h = bushy ? 0.18 + 0.22 * r(2) : 0.28 + 0.3 * r(2);
+    const x = Math.cos(a) * d;
+    const z = Math.sin(a) * d;
+    blade(stems, x, z, a, 0.02, h, 0.06);
+    head(
+      heads,
+      x + Math.cos(a) * 0.06,
+      h - 0.02,
+      z + Math.sin(a) * 0.06,
+      bushy ? 0.07 : 0.055,
+      0.07,
+    );
+  }
+  return upNormals(
+    merge([fromTriangles(stems, stemHex, salt), fromTriangles(heads, headHex, salt + 1)]),
+  );
+}
+
+/** A stand of reeds, a few with dark seed heads. */
+function reeds(salt: number): BufferGeometry {
+  const stems: number[] = [];
+  const heads: number[] = [];
+  for (let i = 0; i < 8; i++) {
+    const r = (k: number) => hash32(salt, i, k) / 4294967296;
+    const a = r(0) * Math.PI * 2;
+    const d = 0.3 * r(1);
+    const h = 1.0 + 0.9 * r(2);
+    const x = Math.cos(a) * d;
+    const z = Math.sin(a) * d;
+    const lean = 0.08 + 0.25 * r(3);
+    blade(stems, x, z, a, 0.028, h, lean);
+    if (i % 3 === 0)
+      head(heads, x + Math.cos(a) * lean, h - 0.2, z + Math.sin(a) * lean, 0.035, 0.26);
+  }
+  return upNormals(
+    merge([fromTriangles(stems, F.reed, salt), fromTriangles(heads, F.reedHead, salt + 1)]),
+  );
+}
+
+/** Tide-line scraps: a few shells and a strand of kelp. */
+function shells(salt: number): BufferGeometry {
+  const parts: BufferGeometry[] = [];
+  for (let i = 0; i < 4; i++) {
+    const r = (k: number) => hash32(salt, i, k) / 4294967296;
+    parts.push(
+      part(
+        new ConeGeometry(0.05 + 0.04 * r(0), 0.07, 5),
+        F.shell,
+        salt + i,
+        [0.5 * (r(1) - 0.5), 0.09, 0.5 * (r(2) - 0.5)],
+        [1.3, 1, 0.9],
+        [0, r(3) * 6],
+      ),
+    );
+  }
+  parts.push(
+    part(
+      new ConeGeometry(0.06, 0.7, 4),
+      F.kelp,
+      salt + 9,
+      [0.1, 0.085, -0.1],
+      [1, 1, 0.3],
+      [1.52, 0.8],
+    ),
+  );
+  return merge(parts);
+}
+
 export interface PropQuality {
   /** Fraction of trees, rocks and bushes drawn. */
   props: number;
@@ -231,6 +334,10 @@ export class PropManager {
     tuft(F.grassGreen, 82),
     tuft(F.grassDry, 83),
     tuft(F.grassAsh, 84),
+    flowers(F.grassGreen, F.flowerPale, 85, false),
+    reeds(86),
+    shells(87),
+    flowers(F.bark, F.heather, 88, true),
   ];
   private readonly swaying: ShaderMaterial = createLitMaterial({
     name: 'EdenPlant',
@@ -488,6 +595,112 @@ export class PropManager {
   /** Everything the depth pre-pass and shots need to know lives under this. */
   get object(): Object3D {
     return this.group;
+  }
+
+  /** A single standing copy of a prop (for a tree that is being felled). */
+  propMesh(type: number): Mesh {
+    const m = new Mesh(this.geometries[type], this.still);
+    m.castShadow = true;
+    return m;
+  }
+
+  /**
+   * The plant or rock a ray meets first within `reach` (M8 gathering), or null. Each is treated
+   * as an upright cylinder a little fatter than its trunk so it is easy to aim at.
+   */
+  pick(
+    ox: number,
+    oy: number,
+    oz: number,
+    dx: number,
+    dy: number,
+    dz: number,
+    reach: number,
+  ): {
+    type: number;
+    x: number;
+    y: number;
+    z: number;
+    scale: number;
+    yaw: number;
+    t: number;
+  } | null {
+    const gone = this.edited;
+    const len = Math.hypot(dx, dz);
+    let best: {
+      type: number;
+      x: number;
+      y: number;
+      z: number;
+      scale: number;
+      yaw: number;
+      t: number;
+    } | null = null;
+    const C = CHUNK_SIZE;
+    for (let cz = Math.floor((oz - reach - 3) / C); cz <= Math.floor((oz + reach + 3) / C); cz++)
+      for (
+        let cx = Math.floor((ox - reach - 3) / C);
+        cx <= Math.floor((ox + reach + 3) / C);
+        cx++
+      ) {
+        const col = this.columns.get(`${cx},${cz}`);
+        if (!col) continue;
+        const d = col.data.props;
+        const n = Math.ceil((d.length / PROP_STRIDE) * this.quality.props);
+        for (let i = 0; i < n; i++) {
+          const o = i * PROP_STRIDE;
+          const type = d[o + 5]!;
+          const sc = d[o + 4]!;
+          const px = cx * C + d[o]!;
+          const py = d[o + 1]!;
+          const pz = cz * C + d[o + 2]!;
+          const solid = PROP_SOLID[type]!;
+          const r = Math.max(solid.radius, 0.5) * sc + 0.1;
+          const h = Math.max(solid.height, 1.3) * sc;
+          // Where along the ray it passes closest to the trunk's axis (seen from above).
+          const t = len < 1e-4 ? 0 : Math.max(0, ((px - ox) * dx + (pz - oz) * dz) / (len * len));
+          if (t > reach + r) continue;
+          const qx = ox + dx * t - px;
+          const qz = oz + dz * t - pz;
+          if (qx * qx + qz * qz > r * r) continue;
+          const y = oy + dy * t;
+          if (y < py - 0.2 || y > py + h) continue;
+          const near = Math.max(0, t - r);
+          if (near > reach || (best && near >= best.t)) continue;
+          if (gone?.(Math.round(px), Math.round(py), Math.round(pz))) continue;
+          best = { type, x: px, y: py, z: pz, scale: sc, yaw: d[o + 3]!, t: near };
+        }
+      }
+    return best;
+  }
+
+  /** The nearest flower, reed clump or shell within `r` of a point on the ground, or null. */
+  pickCover(
+    x: number,
+    y: number,
+    z: number,
+    r: number,
+  ): { kind: number; x: number; y: number; z: number } | null {
+    const col = this.columns.get(`${Math.floor(x / CHUNK_SIZE)},${Math.floor(z / CHUNK_SIZE)}`);
+    if (!col || this.quality.grass <= 0) return null;
+    const d = col.data.grass;
+    const n = Math.ceil((d.length / GRASS_STRIDE) * this.quality.grass);
+    let best: { kind: number; x: number; y: number; z: number } | null = null;
+    let bestD = r * r;
+    for (let i = 0; i < n; i++) {
+      const o = i * GRASS_STRIDE;
+      const kind = d[o + 5]!;
+      if (kind < 4) continue;
+      const gx = col.cx * CHUNK_SIZE + d[o]!;
+      const gy = d[o + 1]!;
+      const gz = col.cz * CHUNK_SIZE + d[o + 2]!;
+      const dd = (gx - x) ** 2 + (gz - z) ** 2;
+      if (dd >= bestD || Math.abs(gy - y) > 1.5) continue;
+      if (this.edited?.(Math.round(gx), Math.round(gy), Math.round(gz))) continue;
+      best = { kind, x: gx, y: gy, z: gz };
+      bestD = dd;
+    }
+    return best;
   }
 
   dispose(): void {

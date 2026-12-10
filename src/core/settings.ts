@@ -7,11 +7,19 @@ export interface Settings {
   mouseSensitivity: number;
   invertY: boolean;
   masterVolume: number; // 0..1
+  /** The other three sliders (feel pass C); each multiplies the master. */
+  effectsVolume: number;
+  ambienceVolume: number;
+  uiVolume: number;
   maxPixelRatio: number;
   showPerf: boolean;
+  /** Which of the two UI themes is shown (user, 2026-12-10: switchable in settings). */
+  uiStyle: UiStyle;
   quality: Quality;
 }
 
+export type UiStyle = 'ledger' | 'restraint';
+export const UI_STYLES: readonly UiStyle[] = ['ledger', 'restraint'];
 export type Quality = 'high' | 'medium' | 'low';
 export const QUALITIES: readonly Quality[] = ['high', 'medium', 'low'];
 
@@ -24,8 +32,12 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   mouseSensitivity: 1,
   invertY: false,
   masterVolume: 0.8,
+  effectsVolume: 0.9,
+  ambienceVolume: 0.7,
+  uiVolume: 0.7,
   maxPixelRatio: 2,
   showPerf: true,
+  uiStyle: 'ledger',
   quality: 'high',
 });
 

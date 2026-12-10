@@ -8,6 +8,12 @@ export interface EdenEvents {
   /** The player's held materials or selected fill material changed. */
   'stock:changed': Record<string, never>;
   'save:done': { ok: boolean };
+  /** Build mode, the piece in hand or its variant changed. */
+  'build:changed': Record<string, never>;
+  /** The pack, the hotbar or what is in hand changed. */
+  'inv:changed': Record<string, never>;
+  /** The pack's own Close button was pressed. */
+  'inv:close': Record<string, never>;
 }
 
 type Handler<T> = (payload: T) => void;

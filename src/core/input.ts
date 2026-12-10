@@ -19,6 +19,17 @@ export type Action =
   | 'flyToggle'
   | 'debugLog'
   | 'debugCrate'
+  | 'debugTool'
+  | 'build'
+  | 'rotate'
+  | 'variant'
+  | 'slot1'
+  | 'slot2'
+  | 'slot3'
+  | 'slot4'
+  | 'slot5'
+  | 'slot6'
+  | 'debugKit'
   | 'debugToggle';
 
 /** Binding codes: KeyboardEvent.code, or 'Mouse0'/'Mouse1'/'Mouse2'. */
@@ -34,15 +45,26 @@ export const DEFAULT_BINDINGS: Readonly<Bindings> = {
   crouch: ['KeyC'],
   descend: ['KeyQ', 'KeyC', 'TouchDive'],
   sprint: ['ShiftLeft', 'TouchSprint'],
-  interact: ['KeyE'],
-  inventory: ['Tab', 'KeyI'],
+  interact: ['KeyE', 'TouchUse'],
+  inventory: ['Tab', 'KeyI', 'TouchPack'],
   toggleCamera: ['F5', 'TouchCam'],
   primary: ['Mouse0', 'TouchDig'],
   secondary: ['Mouse2', 'TouchFill'],
-  pause: ['Escape'],
+  pause: ['Escape', 'KeyP', 'TouchMenu'],
   flyToggle: ['KeyV'],
   debugLog: ['KeyG'],
   debugCrate: ['KeyH'],
+  debugTool: ['KeyT'],
+  build: ['KeyB', 'TouchBuild'],
+  rotate: ['KeyR', 'TouchTurn'],
+  variant: ['KeyF', 'TouchType'],
+  slot1: ['Digit1'],
+  slot2: ['Digit2'],
+  slot3: ['Digit3'],
+  slot4: ['Digit4'],
+  slot5: ['Digit5'],
+  slot6: ['Digit6'],
+  debugKit: ['KeyK'],
   debugToggle: ['Backquote'],
 };
 
@@ -64,6 +86,8 @@ export class InputState {
   touchLook = false;
   /** Set by the touch controls when Jump is tapped twice quickly; the game clears it. */
   jumpDoubleTap = false;
+  /** A quick tap on the world (screen pixels), set by the touch controls; the game clears it. */
+  tap: { x: number; y: number } | null = null;
 
   constructor(public bindings: Bindings = structuredClone(DEFAULT_BINDINGS)) {}
 

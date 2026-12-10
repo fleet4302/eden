@@ -80,7 +80,7 @@ Water first, so the land and plants are shaped around it once (user, 2026-12-09)
   all of it survives a reload; the same seed gives the same rivers (test); frame rate holds on a
   phone while water is moving.
 
-### M5 — Nature and ambient life
+### M5 — Nature and ambient life (done 2026-12-09; sound hooks move to M16)
 Turns the bare land into a place. Data only for gathering: chopping and harvesting arrive in M8.
 - **New biomes (user):** ancient forest (huge old trees, dark canopy), desert and dunes, pine
   highlands, dead or blighted land; plus the existing coast, grassland, moor, marsh, mountains, snow.
@@ -103,7 +103,7 @@ Turns the bare land into a place. Data only for gathering: chopping and harvesti
   prop placement is byte-identical for the same seed (test); fly test shows no hitch > 50 ms with
   props on; Low quality on a phone stays smooth.
 
-### M6 — The gritty look pass
+### M6 — The gritty look pass (built 2026-12-09, awaiting user sign-off)
 Moves the look from the signed-off M2 toward "uneasy". The user supplies Resident Evil-style
 reference stills (stored under `reference/`, never committed); the user signs off before more
 content is built in it.
@@ -117,14 +117,40 @@ content is built in it.
 - **Accept:** the five signature shots re-shot and compared side by side with the references; the
   user signs off ("feels uneasy to play"); still within the perf budget.
 
-### M7 — Building
+### M7 — Building (built 2026-12-09; user to try it)
+As built (user answers 2026-12-09): one 1 m grid; log posts and beams make a frame, panels fill it
+(walls, window walls, doorways with opening doors, half walls, fences, floors, triangles, stone
+foundations whose legs reach down 3 m, stairs, roofs at three pitches) and 1 m blocks do detail.
+Rust-style stability with the terrain counting as support. Build wheel, ghost, hammer. Free until
+M8 adds costs and tiers. New wood is pale and weathers grey over 40 minutes of play.
+Original plan, kept for reference:
 - Shape library, placement ghost (green/red), rotation, 0.5 m snapping, piece removal, block-layer
   meshing worker, piece collision, save/load.
 - Rust-style tiers are added in M8 (twig → wood → stone → metal) once materials exist.
 - **Accept:** build a 2-storey stone hut with stairs, roof wedges, window and door, walk inside; 1 draw
   call per chunk for pieces; survives reload.
 
-### M8 — Items, spatial inventory, crafting, gathering and survival needs
+### M8 — Items, spatial inventory, crafting, gathering and survival needs (checkpoints 1 and 2 of 3 built 2026-12-09)
+Checkpoints (user): 1 items, pack, gathering (built); 2 crafting, tool tiers, building costs and
+upgrades (built); 3 hunger, thirst, cold, bleeding, death and the corpse bag.
+Checkpoint 3 also brings breath and drowning, and makes being underwater look and sound like it
+(user, 2026-12-10: "you cant really tell that youre underwater"): a murky, tinted fog that closes in
+with depth, the surface seen from below, light rays near the top, muffled sound, bubbles, and a
+breath meter that only shows while submerged.
+
+**Feel pass (user, 2026-12-10; done before checkpoint 3; parts A and B of three built):** A themes, icons and the phone pack (built); B hands, tools and their actions, plus a first settings menu (built); C title screen, real pause, sound and the phone HUD. two switchable UI themes, "Ledger and
+typewriter" and "Restraint" (mockups and research in `docs/ui-mockups/`), with a UI style setting;
+item icons rendered from the 3D models; first-person 3D hands and tools with comic ink outlines;
+real tool actions (one shovel scoop per swing, scoop and speed growing with the shovel; axe chops and
+the tree tips over; pick cracks rock; hammer swings when building); title screen over the live world
+at dusk; pause menu; CC0 sounds plus synthesised UI clicks; touch sizes per the research.
+**Phone UI (user, 2026-12-10): a separate design, not the PC UI shrunk.** Same two themes, but laid
+out from scratch for touch and landscape phones, after studying mobile 3D game UI (thumb zones,
+safe areas, contextual buttons, layout editing). Its own HUD layout, a pack and crafting screen made
+for fingers (full-screen, big cells, tap or drag), a build wheel you slide a thumb across, buttons
+that only appear when they apply (Use near something usable, Dive only in water, Turn only when
+building), and a movable/resizable button layout. Tested on a phone-sized screen with real touch
+events at each checkpoint.
 - Item registry (shape, stack, tags), spatial grid inventory (place/rotate/drag/split, auto-fit),
   hotbar, item drops, chopping trees and breaking props, ore, chests.
 - **Recipes** with discovery, stations (workbench tiers 1–3, furnace), **blueprint research**

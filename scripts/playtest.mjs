@@ -19,7 +19,7 @@ const SAND = 4;
 
 const server = await createServer({ root, logLevel: 'error', server: { port: 0 } });
 await server.listen();
-const url = `${server.resolvedUrls?.local[0]}?seed=${seed}&perf=0&time=0.5&touch=0`;
+const url = `${server.resolvedUrls?.local[0]}?seed=${seed}&perf=0&time=0.5&touch=0&tool=bore`;
 const browser = await chromium.launch({
   headless: !headed,
   executablePath: process.env.EDEN_CHROME || undefined,
@@ -734,15 +734,16 @@ try {
     const t0 = await tstate();
     // Left thumb: push the stick forward. Right thumb: drag to turn.
     await touch('touchStart', [[150, 280, 1]]);
-    await touch('touchMove', [[150, 200, 1]]);
-    await tsim(2);
+    // Not all the way to the rim: that would run (feel pass C) and end up somewhere else.
+    await touch('touchMove', [[150, 232, 1]]);
+    await tsim(2.6);
     await tp.screenshot({ path: resolve(root, 'shots', 'm3-6-phone-touch.png') });
     await touch('touchStart', [
-      [150, 200, 1],
+      [150, 232, 1],
       [600, 150, 2],
     ]);
     await touch('touchMove', [
-      [150, 200, 1],
+      [150, 232, 1],
       [660, 150, 2],
     ]);
     await tsim(0.3);
@@ -777,11 +778,17 @@ try {
     check('the touch Dig button digs', afterDig > before, `${afterDig - before} units`);
     const covered = await tp.evaluate(() => {
       const out = [];
-      for (const b of document.querySelectorAll('.eden-tb')) {
-        const r = b.getBoundingClientRect();
-        const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-        if (top !== b) out.push(b.textContent);
+      // Once as you walk about, once in build mode (which shows Turn and Type as well).
+      for (const building of [false, true]) {
+        document.body.classList.toggle('eden-building', building);
+        for (const b of document.querySelectorAll('.eden-tb')) {
+          const r = b.getBoundingClientRect();
+          if (r.width === 0) continue;
+          const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          if (top !== b) out.push(b.textContent);
+        }
       }
+      document.body.classList.remove('eden-building');
       return out;
     });
     check('nothing covers the touch buttons', covered.length === 0, covered.join(', '));
