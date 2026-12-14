@@ -29,7 +29,67 @@ import {
   type ColumnProps,
 } from '../world/props';
 import { painted } from '../world/structures/placeholders';
+import {
+  blackRockGeometry,
+  flotsamGeometry,
+  HULK_CARGO,
+  hulkGeometry,
+  jettyGeometry,
+  kelpGeometry,
+  marramGeometry,
+  pebbleGeometry,
+  tidePoolGeometry,
+  wreckGeometry,
+} from './coastModels';
 import { createLitMaterial } from './edenLit';
+import {
+  beechGeometry,
+  birchGeometry,
+  brambleGeometry,
+  campGeometry,
+  charmTreeGeometry,
+  fernGeometry,
+  fireRingGeometry,
+  forestPoolGeometry,
+  giantGeometry,
+  hideGeometry,
+  leafLitterGeometry,
+  logGeometry,
+  mossBoulderGeometry,
+  mushroomGeometry,
+  paintedRockGeometry,
+  paleCapGeometry,
+  snareGeometry,
+  standingStoneGeometry,
+  stumpGeometry,
+  waymarkerGeometry,
+} from './forestModels';
+import {
+  boardwalkGeometry,
+  drownedTreeGeometry,
+  eelTrapGeometry,
+  HUT_CHEST,
+  markerPoleGeometry,
+  offeringGeometry,
+  peatCuttingGeometry,
+  puntGeometry,
+  reedBedGeometry,
+  stiltHutGeometry,
+  willowGeometry,
+} from './marshModels';
+import {
+  carcassGeometry,
+  cartGeometry,
+  FARM_TABLE,
+  farmhouseGeometry,
+  fenceGeometry,
+  heartGeometry,
+  paleGrowthGeometry,
+  podGeometry,
+  tendrilGeometry,
+  veinedTreeGeometry,
+} from './blightModels';
+import { modelToWorld, rayModelBox, solidModel, type SolidModel } from './propSolids';
 
 const F = PALETTE.flora;
 const UP = new Vector3(0, 1, 0);
@@ -163,8 +223,67 @@ function buildGeometries(): BufferGeometry[] {
       [0.5, 0],
     ),
   ]);
+  g[PropType.Wreck] = wreckGeometry();
+  g[PropType.Jetty] = jettyGeometry();
+  g[PropType.Flotsam] = flotsamGeometry();
+  g[PropType.BlackRock] = blackRockGeometry();
+  g[PropType.TidePool] = tidePoolGeometry();
+  g[PropType.Hulk] = hulkGeometry();
+  g[PropType.Beech] = beechGeometry();
+  g[PropType.Birch] = birchGeometry();
+  g[PropType.Giant] = giantGeometry();
+  g[PropType.CharmTree] = charmTreeGeometry();
+  g[PropType.Log] = logGeometry();
+  g[PropType.Stump] = stumpGeometry();
+  g[PropType.MossBoulder] = mossBoulderGeometry();
+  g[PropType.Bramble] = brambleGeometry();
+  g[PropType.Camp] = campGeometry();
+  g[PropType.FireRing] = fireRingGeometry();
+  g[PropType.Hide] = hideGeometry();
+  g[PropType.Snare] = snareGeometry();
+  g[PropType.Waymarker] = waymarkerGeometry();
+  g[PropType.StandingStone] = standingStoneGeometry();
+  g[PropType.PaintedRock] = paintedRockGeometry();
+  g[PropType.ForestPool] = forestPoolGeometry();
+  g[PropType.ReedBed] = reedBedGeometry();
+  g[PropType.DrownedTree] = drownedTreeGeometry();
+  g[PropType.Willow] = willowGeometry();
+  g[PropType.PeatCutting] = peatCuttingGeometry();
+  g[PropType.Boardwalk] = boardwalkGeometry();
+  g[PropType.StiltHut] = stiltHutGeometry();
+  g[PropType.EelTrap] = eelTrapGeometry();
+  g[PropType.Punt] = puntGeometry();
+  g[PropType.MarkerPole] = markerPoleGeometry();
+  g[PropType.Offering] = offeringGeometry();
+  g[PropType.PaleGrowth] = paleGrowthGeometry();
+  g[PropType.Pod] = podGeometry();
+  g[PropType.VeinedTree] = veinedTreeGeometry();
+  g[PropType.Tendril] = tendrilGeometry();
+  g[PropType.Farmhouse] = farmhouseGeometry();
+  g[PropType.Cart] = cartGeometry();
+  g[PropType.Carcass] = carcassGeometry();
+  g[PropType.Fence] = fenceGeometry();
+  g[PropType.Heart] = heartGeometry();
   return g;
 }
+
+/** Props that sway in the wind: living trees and bushes. Stone, timber and the dead stand still. */
+const SWAYS: ReadonlySet<number> = new Set([
+  PropType.Oak,
+  PropType.Ancient,
+  PropType.Pine,
+  PropType.Dead,
+  PropType.Bush,
+  PropType.Thorn,
+  PropType.Beech,
+  PropType.Birch,
+  PropType.Giant,
+  PropType.CharmTree,
+  PropType.Bramble,
+  PropType.Willow,
+  PropType.ReedBed,
+]);
+const STILL: readonly boolean[] = Array.from({ length: PROP_TYPES }, (_, t) => !SWAYS.has(t));
 
 /**
  * A tuft: a clump of seven blades fanning out from one root. Drawn two-sided, with normals
@@ -313,9 +432,51 @@ export interface PropQuality {
   grassRange: number;
 }
 
+/** Props whose own timbers you stand on and bump into, and aim at anywhere on them. */
+const WALKABLE: readonly boolean[] = Array.from(
+  { length: PROP_TYPES },
+  (_, t) =>
+    t === PropType.Wreck ||
+    t === PropType.Jetty ||
+    t === PropType.Hulk ||
+    t === PropType.Boardwalk ||
+    t === PropType.StiltHut ||
+    t === PropType.Farmhouse,
+);
+/**
+ * Walkable props that are searched at one spot inside them (so you have to go in): the point,
+ * in the model's own space, that the eye's ray must pass close to.
+ */
+const SEARCH_AT: Partial<Record<number, readonly [number, number, number]>> = {
+  [PropType.Hulk]: HULK_CARGO,
+  [PropType.StiltHut]: HUT_CHEST,
+  [PropType.Farmhouse]: FARM_TABLE,
+};
+/** Props that stay standing once searched (only their yield is taken). */
+const STAYS: readonly boolean[] = Array.from(
+  { length: PROP_TYPES },
+  (_, t) =>
+    t === PropType.Hulk ||
+    t === PropType.StandingStone ||
+    t === PropType.PaintedRock ||
+    t === PropType.StiltHut ||
+    t === PropType.Farmhouse ||
+    t === PropType.Heart,
+);
+/** Of those, the ones that can be used once only (the rest can be read again and again). */
+const ONCE: readonly boolean[] = Array.from(
+  { length: PROP_TYPES },
+  (_, t) => STAYS[t]! && t !== PropType.StandingStone && t !== PropType.PaintedRock,
+);
+/** How close to the hulk's cargo the eye's ray must pass to be looking at it (m). */
+const CARGO_RADIUS = 0.9;
+type ChunkTris = { positions: Float32Array; vertexCount: number };
+
 interface ColumnMeshes {
   cx: number;
   cz: number;
+  /** World-space collision triangles of this column's walkable props, by chunk key. */
+  solids?: Map<string, number[]>;
   data: ColumnProps;
   props: InstancedMesh[];
   grass: InstancedMesh[];
@@ -329,6 +490,12 @@ interface ColumnMeshes {
 export class PropManager {
   readonly group = new Group();
   private readonly geometries = buildGeometries();
+  /** Collision and aiming shapes of the walkable props (null for the rest). */
+  private readonly solidModels: (SolidModel | null)[] = this.geometries.map((g, t) =>
+    WALKABLE[t] ? solidModel(g) : null,
+  );
+  /** Collision triangles per chunk, put together from the columns around it; rebuilt lazily. */
+  private readonly merged = new Map<string, ChunkTris | null>();
   private readonly grassGeometries = [
     tuft(F.grass, 81),
     tuft(F.grassGreen, 82),
@@ -338,6 +505,13 @@ export class PropManager {
     reeds(86),
     shells(87),
     flowers(F.bark, F.heather, 88, true),
+    kelpGeometry(89),
+    pebbleGeometry(90),
+    marramGeometry(91),
+    fernGeometry(92),
+    mushroomGeometry(93),
+    paleCapGeometry(94),
+    leafLitterGeometry(95),
   ];
   private readonly swaying: ShaderMaterial = createLitMaterial({
     name: 'EdenPlant',
@@ -385,6 +559,8 @@ export class PropManager {
     this.remove(cx, cz);
     const col: ColumnMeshes = { cx, cz, data, props: [], grass: [] };
     this.columns.set(`${cx},${cz}`, col);
+    // What stands here may be solid: chunks worked out before it arrived are stale.
+    this.merged.clear();
     this.build(col);
   }
 
@@ -396,7 +572,138 @@ export class PropManager {
     this.columns.delete(key);
   }
 
+  /**
+   * Collision triangles of the walkable props near chunk (cx, cy, cz), local to it: the same
+   * shape the terrain collider takes from buildings. A prop is bucketed by where each triangle
+   * lies, not where the prop stands, so a jetty that runs into the next column is solid there.
+   */
+  chunkTriangles(cx: number, cy: number, cz: number): ChunkTris | null {
+    const key = `${cx},${cy},${cz}`;
+    const had = this.merged.get(key);
+    if (had !== undefined) return had;
+    const all: number[] = [];
+    for (let dz = -1; dz <= 1; dz++)
+      for (let dx = -1; dx <= 1; dx++) {
+        const col = this.columns.get(`${cx + dx},${cz + dz}`);
+        if (!col) continue;
+        const t = this.solidsOf(col).get(key);
+        if (t) for (let i = 0; i < t.length; i++) all.push(t[i]!);
+      }
+    let out: ChunkTris | null = null;
+    if (all.length > 0) {
+      const positions = new Float32Array(all.length);
+      for (let i = 0; i < all.length; i += 3) {
+        positions[i] = all[i]! - cx * CHUNK_SIZE;
+        positions[i + 1] = all[i + 1]! - cy * CHUNK_SIZE;
+        positions[i + 2] = all[i + 2]! - cz * CHUNK_SIZE;
+      }
+      out = { positions, vertexCount: all.length / 3 };
+    }
+    this.merged.set(key, out);
+    return out;
+  }
+
+  private solidsOf(col: ColumnMeshes): Map<string, number[]> {
+    if (col.solids) return col.solids;
+    const out = new Map<string, number[]>();
+    col.solids = out;
+    const d = col.data.props;
+    const n = Math.ceil((d.length / PROP_STRIDE) * this.quality.props);
+    const C = CHUNK_SIZE;
+    for (let i = 0; i < n; i++) {
+      const o = i * PROP_STRIDE;
+      const type = d[o + 5]!;
+      const model = this.solidModels[type];
+      if (!model) continue;
+      const px = col.cx * C + d[o]!;
+      const py = d[o + 1]!;
+      const pz = col.cz * C + d[o + 2]!;
+      if (!STAYS[type] && this.edited?.(Math.round(px), Math.round(py), Math.round(pz))) continue;
+      const sc = d[o + 4]!;
+      const c = Math.cos(d[o + 3]!) * sc;
+      const s = Math.sin(d[o + 3]!) * sc;
+      const T = model.tris;
+      for (let k = 0; k < T.length; k += 9) {
+        const w: number[] = [];
+        let mx = 0;
+        let my = 0;
+        let mz = 0;
+        for (let v = 0; v < 9; v += 3) {
+          const x = px + T[k + v]! * c + T[k + v + 2]! * s;
+          const y = py + T[k + v + 1]! * sc;
+          const z = pz - T[k + v]! * s + T[k + v + 2]! * c;
+          w.push(x, y, z);
+          mx += x / 3;
+          my += y / 3;
+          mz += z / 3;
+        }
+        const key = `${Math.floor(mx / C)},${Math.floor(my / C)},${Math.floor(mz / C)}`;
+        let list = out.get(key);
+        if (!list) out.set(key, (list = []));
+        list.push(...w);
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Every prop of one type within `r` of a point, as [x, y, z, yaw, scale] runs appended to
+   * `out` (which is cleared first). For the small things that live on props, like pool fish.
+   */
+  near(type: number, x: number, z: number, r: number, out: number[]): number[] {
+    out.length = 0;
+    const C = CHUNK_SIZE;
+    for (let cz = Math.floor((z - r) / C); cz <= Math.floor((z + r) / C); cz++)
+      for (let cx = Math.floor((x - r) / C); cx <= Math.floor((x + r) / C); cx++) {
+        const col = this.columns.get(`${cx},${cz}`);
+        if (!col) continue;
+        const d = col.data.props;
+        const n = Math.ceil((d.length / PROP_STRIDE) * this.quality.props);
+        for (let i = 0; i < n; i++) {
+          const o = i * PROP_STRIDE;
+          if (d[o + 5] !== type) continue;
+          const px = cx * C + d[o]!;
+          const pz = cz * C + d[o + 2]!;
+          if (Math.hypot(px - x, pz - z) > r) continue;
+          if (this.edited?.(Math.round(px), Math.round(d[o + 1]!), Math.round(pz))) continue;
+          out.push(px, d[o + 1]!, pz, d[o + 3]!, d[o + 4]!);
+        }
+      }
+    return out;
+  }
+
+  /**
+   * The climbable trees within `r` of a point, as [x, y, z, trunk radius] runs appended to
+   * `out` (cleared first). For squirrels.
+   */
+  trunksNear(x: number, z: number, r: number, out: number[]): number[] {
+    out.length = 0;
+    const C = CHUNK_SIZE;
+    for (let cz = Math.floor((z - r) / C); cz <= Math.floor((z + r) / C); cz++)
+      for (let cx = Math.floor((x - r) / C); cx <= Math.floor((x + r) / C); cx++) {
+        const col = this.columns.get(`${cx},${cz}`);
+        if (!col) continue;
+        const d = col.data.props;
+        const n = Math.ceil((d.length / PROP_STRIDE) * this.quality.props);
+        for (let i = 0; i < n; i++) {
+          const o = i * PROP_STRIDE;
+          const type = d[o + 5]!;
+          if (type !== PropType.Beech && type !== PropType.Oak && type !== PropType.Ancient)
+            continue;
+          const px = cx * C + d[o]!;
+          const pz = cz * C + d[o + 2]!;
+          if (Math.hypot(px - x, pz - z) > r) continue;
+          if (this.edited?.(Math.round(px), Math.round(d[o + 1]!), Math.round(pz))) continue;
+          out.push(px, d[o + 1]! + 0.25, pz, PROP_SOLID[type]!.radius * d[o + 4]! * 0.85);
+        }
+      }
+    return out;
+  }
+
   private clearMeshes(col: ColumnMeshes): void {
+    // Whatever stood here may be gone or changed: its collision is worked out afresh.
+    delete col.solids;
+    this.merged.clear();
     for (const m of [...col.props, ...col.grass]) {
       this.group.remove(m);
       m.dispose();
@@ -416,7 +723,7 @@ export class PropManager {
       ox,
       oz,
       (t) => this.geometries[t]!,
-      (t) => (t === PropType.Rock || t === PropType.Driftwood ? this.still : this.swaying),
+      (t) => (STILL[t] ? this.still : this.swaying),
       true,
     );
     col.grass =
@@ -458,6 +765,7 @@ export class PropManager {
     const gone = this.edited;
     const skip = (i: number): boolean =>
       gone !== undefined &&
+      !(types === PROP_TYPES && STAYS[data[i * stride + 5]!]) &&
       gone(
         Math.round(ox + data[i * stride]!),
         Math.round(data[i * stride + 1]!),
@@ -489,8 +797,10 @@ export class PropManager {
       mesh.instanceMatrix.needsUpdate = true;
       // Tall enough for the biggest tree at the biggest scale.
       mesh.boundingSphere = new Sphere(
-        new Vector3(half, (minY + maxY) / 2 + 7, half),
-        Math.hypot(half + 6, (maxY - minY) / 2 + 9, half + 6),
+        new Vector3(half, (minY + maxY) / 2 + 16, half),
+        // Wide enough for a jetty or a ship that starts in this column and runs out of it, and
+        // tall enough for the giants of the ancient wood.
+        Math.hypot(half + 15, (maxY - minY) / 2 + 22, half + 15),
       );
       mesh.castShadow = shadows;
       mesh.receiveShadow = true;
@@ -637,12 +947,11 @@ export class PropManager {
       t: number;
     } | null = null;
     const C = CHUNK_SIZE;
-    for (let cz = Math.floor((oz - reach - 3) / C); cz <= Math.floor((oz + reach + 3) / C); cz++)
-      for (
-        let cx = Math.floor((ox - reach - 3) / C);
-        cx <= Math.floor((ox + reach + 3) / C);
-        cx++
-      ) {
+    // A ship or a jetty reaches a long way from the point it is placed at.
+    const far = reach + 20;
+    const dl = Math.hypot(dx, dy, dz) || 1;
+    for (let cz = Math.floor((oz - far) / C); cz <= Math.floor((oz + far) / C); cz++)
+      for (let cx = Math.floor((ox - far) / C); cx <= Math.floor((ox + far) / C); cx++) {
         const col = this.columns.get(`${cx},${cz}`);
         if (!col) continue;
         const d = col.data.props;
@@ -654,6 +963,43 @@ export class PropManager {
           const px = cx * C + d[o]!;
           const py = d[o + 1]!;
           const pz = cz * C + d[o + 2]!;
+          const model = this.solidModels[type];
+          if (model) {
+            const yaw = d[o + 3]!;
+            let at: number | null;
+            const spot = SEARCH_AT[type];
+            if (spot) {
+              // Only what is inside can be searched: the ray must pass close to it.
+              const [wx, wy, wz] = modelToWorld(spot, px, py, pz, yaw, sc);
+              const along = ((wx - ox) * dx + (wy - oy) * dy + (wz - oz) * dz) / (dl * dl);
+              const miss = Math.hypot(
+                ox + dx * along - wx,
+                oy + dy * along - wy,
+                oz + dz * along - wz,
+              );
+              at = along > 0 && miss < CARGO_RADIUS ? Math.max(0, along * dl - CARGO_RADIUS) : null;
+            } else {
+              at = rayModelBox(
+                ox,
+                oy,
+                oz,
+                dx / dl,
+                dy / dl,
+                dz / dl,
+                px,
+                py,
+                pz,
+                yaw,
+                sc,
+                model.min,
+                model.max,
+              );
+            }
+            if (at === null || at > reach || (best && at >= best.t)) continue;
+            if (gone?.(Math.round(px), Math.round(py), Math.round(pz))) continue;
+            best = { type, x: px, y: py, z: pz, scale: sc, yaw, t: at };
+            continue;
+          }
           const solid = PROP_SOLID[type]!;
           const r = Math.max(solid.radius, 0.5) * sc + 0.1;
           const h = Math.max(solid.height, 1.3) * sc;
@@ -667,7 +1013,12 @@ export class PropManager {
           if (y < py - 0.2 || y > py + h) continue;
           const near = Math.max(0, t - r);
           if (near > reach || (best && near >= best.t)) continue;
-          if (gone?.(Math.round(px), Math.round(py), Math.round(pz))) continue;
+          // A stone that has been read is still there to read again.
+          if (
+            (!STAYS[type] || ONCE[type]) &&
+            gone?.(Math.round(px), Math.round(py), Math.round(pz))
+          )
+            continue;
           best = { type, x: px, y: py, z: pz, scale: sc, yaw: d[o + 3]!, t: near };
         }
       }

@@ -38,6 +38,10 @@ function approach(cur: number, target: number, maxDelta: number): number {
  * runs at the fixed step; the camera reads an interpolated position.
  */
 export class Player {
+  /** How much of your pace the ground lets you keep (1 = all of it; mud takes half). */
+  drag = 1;
+  /** Length of stride: a tall body covers a little more ground (character creation). */
+  stride = 1;
   readonly pos = new Vector3();
   readonly prev = new Vector3();
   readonly vel = new Vector3();
@@ -121,7 +125,10 @@ export class Player {
     }
     const sin = Math.sin(this.yaw);
     const cos = Math.cos(this.yaw);
-    const speed = this.swimming ? P.swimSpeed : intent.sprint ? P.sprintSpeed : P.walkSpeed;
+    const speed =
+      (this.swimming ? P.swimSpeed : intent.sprint ? P.sprintSpeed : P.walkSpeed) *
+      this.drag *
+      this.stride;
     const accel = this.swimming ? P.swimAccel : this.grounded ? P.groundAccel : P.airAccel;
     vel.x = approach(vel.x, (-sin * f + cos * r) * speed + water.flowX * wet, accel * dt);
     vel.z = approach(vel.z, (-cos * f - sin * r) * speed + water.flowZ * wet, accel * dt);

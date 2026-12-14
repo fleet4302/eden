@@ -536,3 +536,15 @@ body.eden-building.eden-touch-mode .eden-stock {
   font: 500 11px/1.2 var(--font-sans);
   color: var(--ui-ink-soft);
 }
+
+/* Something to be read, not glanced at: a painted rock, a standing stone (forest pass). */
+.eden-note-long {
+  /* Clear of the hotbar. */
+  bottom: 84px;
+  max-width: min(520px, 80vw);
+  padding: 8px 12px;
+  font-weight: 500;
+  line-height: 21px;
+  letter-spacing: 0.01em;
+  text-transform: none;
+}

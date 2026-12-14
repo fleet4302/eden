@@ -36,12 +36,20 @@ export class Hud {
     this.el.classList.toggle('eden-hidden', !on);
   }
 
-  flash(text: string, warn = false): void {
+  private readingUntil = 0;
+
+  /** A line on the screen. `ms` is how long it stays (longer for something to be read). */
+  flash(text: string, warn = false, ms = 1800): void {
+    // Something being read is not swept away by a passing remark (only by a warning).
+    const now = performance.now();
+    if (now < this.readingUntil && !warn && ms <= 3000) return;
+    this.readingUntil = ms > 3000 ? now + ms : 0;
     this.note.textContent = text;
     this.note.classList.toggle('eden-note-warn', warn);
+    this.note.classList.toggle('eden-note-long', ms > 3000);
     this.note.classList.add('eden-note-on');
     window.clearTimeout(this.noteTimer);
-    this.noteTimer = window.setTimeout(() => this.note.classList.remove('eden-note-on'), 1800);
+    this.noteTimer = window.setTimeout(() => this.note.classList.remove('eden-note-on'), ms);
   }
 
   private renderStock(): void {

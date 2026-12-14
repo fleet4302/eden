@@ -91,6 +91,80 @@ describe('WorldGen', () => {
   });
 });
 
+describe('sea arches (coast pass)', () => {
+  const gen = new WorldGen(SEED);
+  /** The column with the strongest arch within a few kilometres. */
+  function findArchColumn() {
+    let best = { cx: 0, cz: 0, a: 0 };
+    for (let cz = -90; cz <= 90; cz++)
+      for (let cx = -90; cx <= 90; cx++) {
+        // Cheap pre-check: arches only happen at the waterline.
+        const c = gen.continentalness(cx * 32 + 16, cz * 32 + 16);
+        if (c < -0.14 || c > 0.06) continue;
+        const col = gen.sampleColumn(cx, cz);
+        let a = 0;
+        for (let i = 0; i < N * N; i++)
+          if (col.height[i]! > 10 && col.arch[i]! > a) a = col.arch[i]!;
+        if (a > best.a) best = { cx, cz, a };
+      }
+    return best;
+  }
+  const found = findArchColumn();
+
+  it('tunnels through rock at the waterline, leaving a roof overhead', () => {
+    expect(found.a).toBeGreaterThan(0.9);
+    const col = gen.sampleColumn(found.cx, found.cz);
+    let k = 0;
+    // The strongest cut that has tall rock over it (flanks are cut too, to open the mouths).
+    let best = -1;
+    for (let i = 0; i < N * N; i++)
+      if (col.height[i]! > 10 && col.arch[i]! > best) {
+        best = col.arch[i]!;
+        k = i;
+      }
+    expect(best).toBeGreaterThan(0.8);
+    const x = found.cx * CHUNK_SIZE - PAD_LO + (k % N);
+    const z = found.cz * CHUNK_SIZE - PAD_LO + Math.floor(k / N);
+    const h = col.height[k]!;
+    // Rock stands well above the sea here...
+    expect(h).toBeGreaterThan(8);
+    // ...yet at head height above the water it is open air,
+    expect(gen.density(x, 1, z)).toBeGreaterThan(0);
+    expect(gen.density(x, 4, z)).toBeGreaterThan(0);
+    // with solid rock over it and a floor under the water.
+    let roof = false;
+    for (let y = 9; y <= h; y++) if (gen.density(x, y, z) < 0) roof = true;
+    expect(roof).toBe(true);
+    expect(gen.density(x, -6, z)).toBeLessThan(0);
+  });
+
+  it('the chunk buffers agree with the reference, and no hollow chunk is skipped', () => {
+    const col = gen.sampleColumn(found.cx, found.cz);
+    const buf = new Float32Array(N * N * N);
+    for (let cy = -1; cy <= 0; cy++) {
+      const fill = gen.fillDensity(col, cy, buf);
+      if (fill === 'mixed') expect(gen.classify(col, cy)).toBe('mixed');
+      for (let k = 0; k < N; k += 3)
+        for (let j = 0; j < N; j += 2)
+          for (let i = 0; i < N; i += 3) {
+            const x = found.cx * CHUNK_SIZE - PAD_LO + i;
+            const y = cy * CHUNK_SIZE - PAD_LO + j;
+            const z = found.cz * CHUNK_SIZE - PAD_LO + k;
+            expect(buf[i + N * (j + N * k)]).toBe(Math.fround(gen.density(x, y, z)));
+          }
+    }
+  });
+
+  it('never cuts into low, gentle ground: beaches and the open sea bed are untouched', () => {
+    for (let cz = -30; cz <= 30; cz += 2)
+      for (let cx = -30; cx <= 30; cx += 2) {
+        const col = gen.sampleColumn(cx, cz);
+        for (let i = 0; i < N * N; i += 7)
+          if (col.height[i]! < 5 && col.slope[i]! < 0.6) expect(col.arch[i]).toBe(0);
+      }
+  });
+});
+
 describe('chunk meshing', () => {
   it('same seed + chunk → byte-identical buffers (determinism, 03 §9)', () => {
     const a = meshColumn(new WorldGen(SEED), 2, -1);

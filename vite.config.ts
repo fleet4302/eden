@@ -12,5 +12,8 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],
     environment: 'node',
+    // The world tests take a few seconds each; a slower PC must not fail them on the clock alone.
+    testTimeout: 60_000,
+    hookTimeout: 60_000,
   },
 });

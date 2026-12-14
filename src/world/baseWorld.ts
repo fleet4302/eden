@@ -1,3 +1,6 @@
+import { Biome } from '../data/terrain';
+import { caveDepth, type CaveSite } from './caves';
+import { coastFactor } from './coast';
 import { CHUNK_SIZE, PAD_LO, SAMPLES, SEA_LEVEL, columnKey } from './coords';
 import { WorldGen, type ColumnData } from './density';
 import type { BaseWorld } from './edits';
@@ -58,9 +61,47 @@ export class GeneratedWorld implements BaseWorld {
     out.flowZ = c.flowZ;
   }
 
+  /** How much of the sea's mood reaches a point at height y (0..1, see world/coast.ts). */
+  coastAt(x: number, y: number, z: number): number {
+    return coastFactor(this.gen.sampleClimate(x, z).continentalness, y - SEA_LEVEL);
+  }
+
+  /** Generated ground height at a point (before any digging). */
+  heightAt(x: number, z: number): number {
+    return this.gen.height(x, z);
+  }
+
+  /** The caves that could reach within `r` of a point. */
+  cavesNear(x: number, z: number, r: number): CaveSite[] {
+    return this.gen.caves.near(x - r, z - r, x + r, z + r);
+  }
+
+  /** How far inside a cave a point is, in metres from its mouth; -1 if it is not in one. */
+  caveDepthAt(x: number, y: number, z: number): number {
+    let best = -1;
+    for (const c of this.gen.caves.near(x - 1, z - 1, x + 1, z + 1)) {
+      if (y < c.minY - 1 || y > c.maxY + 1) continue;
+      best = Math.max(best, caveDepth(c.segs, x, y, z));
+    }
+    return best;
+  }
+
   /** Biome id at a point (data/terrain.ts Biome). */
   biomeAt(x: number, z: number): number {
     return this.gen.biomeAt(x, z);
+  }
+
+  /** How deep in the blight a point is: 0 outside it, a little at its edge, 1 at its heart. */
+  blightAt(x: number, z: number): number {
+    const cx = Math.floor(x / CHUNK_SIZE);
+    const cz = Math.floor(z / CHUNK_SIZE);
+    const col = this.column(cx, cz);
+    const c =
+      Math.floor(x) -
+      cx * CHUNK_SIZE +
+      PAD_LO +
+      (Math.floor(z) - cz * CHUNK_SIZE + PAD_LO) * SAMPLES;
+    return col.biome[c] === Biome.Blight ? Math.max(0.03, col.crag[c]!) : 0;
   }
 
   /** Generated current (m/s) at a whole-metre point; zero outside rivers. Cheap (cached). */

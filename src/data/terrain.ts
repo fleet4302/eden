@@ -82,6 +82,8 @@ export const Biome = {
   PineHighland: 5,
   Blight: 6,
   Alpine: 7,
+  /** Forest pass (2026-12-11): the green, living wood. AncientForest is the deep, dark one. */
+  Forest: 8,
 } as const;
 export type BiomeId = (typeof Biome)[keyof typeof Biome];
 export const BIOME_NAMES: readonly string[] = [
@@ -93,4 +95,5 @@ export const BIOME_NAMES: readonly string[] = [
   'Pine highland',
   'Blighted land',
   'Alpine',
+  'Forest',
 ];

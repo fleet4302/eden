@@ -6,12 +6,30 @@ import { painted } from '../world/structures/placeholders';
  * The player's hands (feel pass B, second cut: fingers, a thumb, a wrapped wrist, a coat sleeve).
  * Built at real size in metres. `side` is 1 for the right hand, -1 for the left (mirrored in X).
  */
-const SKIN = '#c59877';
-const SKIN_DARK = '#b08463';
+let SKIN = '#c59877';
+let SKIN_DARK = '#b08463';
 const KNUCKLE = '#d0a684';
 const WRAP = '#8b8372';
-const SLEEVE = '#3f3a34';
-const CUFF = '#2a2622';
+let SLEEVE = '#3f3a34';
+let CUFF = '#2a2622';
+
+const shade = (hex: string, k: number): string =>
+  '#' +
+  [1, 3, 5]
+    .map((i) =>
+      Math.round(parseInt(hex.slice(i, i + 2), 16) * k)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('');
+
+/** The hands take the character's skin, the sleeves the colour of what they wear on top. */
+export function setHandColours(skin: string, sleeve: string): void {
+  SKIN = skin;
+  SKIN_DARK = shade(skin, 0.88);
+  SLEEVE = sleeve;
+  CUFF = shade(sleeve, 0.68);
+}
 
 type P3 = [number, number, number];
 function box(size: P3, at: P3, hex: string, salt: number, rot: P3 = [0, 0, 0]): BufferGeometry {

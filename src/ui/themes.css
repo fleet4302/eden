@@ -1134,3 +1134,258 @@ body.eden-paused canvas {
     overflow-y: auto;
   }
 }
+
+/* ---- Body meters (M8.3): hidden while full, there when it matters. ---- */
+.eden-vitals {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.eden-vitals-list {
+  position: absolute;
+  bottom: 18px;
+  left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 150px;
+}
+
+.eden-vital {
+  display: grid;
+  grid-template-columns: 54px 1fr;
+  gap: 8px;
+  align-items: center;
+  font: 600 11px/1 var(--font-sans);
+  letter-spacing: 0.08em;
+  color: var(--ui-text, #e9d9bd);
+  text-shadow: 0 1px 2px #000;
+  text-transform: uppercase;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+
+.eden-vital-on {
+  opacity: 0.92;
+}
+
+.eden-vital-track {
+  height: 6px;
+  background: rgba(8, 7, 6, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.eden-vital-fill {
+  height: 100%;
+  background: #b9ae93;
+  transition: width 0.3s linear;
+}
+
+.eden-vital-health .eden-vital-fill {
+  background: #a8402e;
+}
+
+.eden-vital-water .eden-vital-fill {
+  background: #6f95a3;
+}
+
+.eden-vital-warmth .eden-vital-fill {
+  background: #ffb347;
+}
+
+.eden-vital-low {
+  color: #f0b09c;
+  animation: eden-pulse 1.1s ease-in-out infinite;
+}
+
+@keyframes eden-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.eden-vital-wound {
+  font: 700 11px/1 var(--font-sans);
+  letter-spacing: 0.1em;
+  color: #e2543c;
+  text-shadow: 0 1px 2px #000;
+  text-transform: uppercase;
+}
+
+.eden-breath {
+  position: absolute;
+  top: calc(50% + 70px);
+  left: 50%;
+  width: 120px;
+  height: 5px;
+  background: rgba(8, 7, 6, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  transform: translateX(-50%);
+}
+
+.eden-breath-fill {
+  height: 100%;
+  background: #cfe3e6;
+}
+
+.eden-hurt {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, transparent 45%, rgba(120, 12, 6, 0.75) 100%);
+  opacity: 0;
+}
+
+.eden-death {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: rgba(2, 2, 2, 0.9);
+  animation: eden-fade 1.2s ease-out;
+}
+
+.eden-death-title {
+  font:
+    400 clamp(28px, 5vw, 60px) / 1 'Special Elite',
+    'Courier Prime',
+    monospace;
+  letter-spacing: 0.06em;
+  color: #ffbe6e;
+}
+
+.eden-death-sub {
+  max-width: 80vw;
+  font:
+    400 14px/1.4 'Courier Prime',
+    monospace;
+  color: #a79c88;
+}
+
+/* Head under water: green murk over everything, darker at the edges. */
+body.eden-under::after {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  content: '';
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(150, 215, 200, 0.16) 0%, transparent 60%),
+    radial-gradient(ellipse at center, rgba(10, 60, 62, 0.25) 30%, rgba(2, 22, 26, 0.8) 100%);
+}
+
+body.eden-touch-mode .eden-vitals-list {
+  bottom: auto;
+  top: 64px;
+  left: 12px;
+  width: 120px;
+}
+
+/* The line's tension while a fish is on (M10): keep it off both ends. */
+.eden-line {
+  position: fixed;
+  bottom: 22%;
+  left: 50%;
+  z-index: 6;
+  width: 220px;
+  height: 8px;
+  pointer-events: none;
+  background: rgba(8, 7, 6, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  transform: translateX(-50%);
+}
+
+.eden-line > div {
+  height: 100%;
+  background: #d8d2c0;
+  transition: width 0.08s linear;
+}
+
+.eden-line-tight > div {
+  background: #e2543c;
+}
+
+.eden-line-slack > div {
+  background: #6f95a3;
+}
+
+/* Dread (M11): the dark closes in from the edges as panic climbs. */
+body::before {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  content: '';
+  background: radial-gradient(ellipse at center, transparent 30%, #000 100%);
+  opacity: calc(var(--panic, 0) * 0.85);
+  transition: opacity 0.6s linear;
+}
+
+/* Weather (M14): cloud dims the day; lightning is one white instant. */
+.eden-gloom {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: #0b0d10;
+  opacity: 0;
+  transition: opacity 2s linear;
+}
+
+.eden-lightning {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  background: #eef3ff;
+  opacity: 0;
+}
+
+.eden-lightning-on {
+  animation: eden-bolt 0.5s ease-out;
+}
+
+@keyframes eden-bolt {
+  0% {
+    opacity: 0.85;
+  }
+
+  12% {
+    opacity: 0.1;
+  }
+
+  20% {
+    opacity: 0.6;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+/* How to play, inside the menu. */
+.eden-help {
+  max-height: 58vh;
+  padding: 4px 6px 4px 2px;
+  overflow-y: auto;
+  text-align: left;
+}
+
+.eden-help h3 {
+  margin: 14px 0 4px;
+  font: 700 12px/1.2 var(--font-sans);
+  letter-spacing: 0.14em;
+  color: var(--ui-accent);
+  text-transform: uppercase;
+}
+
+.eden-help p {
+  margin: 0 0 6px;
+  font: 400 13px/1.45 var(--font-sans);
+  color: var(--ui-ink);
+}

@@ -10,7 +10,7 @@ import {
   NearestFilter,
   RedFormat,
 } from 'three';
-import { fistGeometry, forearmGeometry, openHandGeometry } from './handModel';
+import { fistGeometry, forearmGeometry, openHandGeometry, setHandColours } from './handModel';
 import { itemModel } from './itemModels';
 
 export type SwingKind = 'chop' | 'dig' | 'grab' | 'fill' | 'hammer' | 'blocked';
@@ -85,6 +85,9 @@ const HOLDS = {
   // past the hip to the other hand, out of sight.
   shovel: { scale: 0.5, grip: 0.5, face: 2, pos: [0.2, -0.25, -0.52], rot: [1.6, 0.45, 0] },
   // Anything small sits on top of a loose fist.
+  // Guns point where you look: the barrel runs along the model's haft axis.
+  pistol: { scale: 0.3, grip: 0.2, face: 0, pos: [0.25, -0.27, -0.66], rot: [-1.5, 0.06, 0] },
+  rifle: { scale: 0.5, grip: 0.24, face: 0, pos: [0.24, -0.28, -0.7], rot: [-1.52, 0.05, 0] },
   small: { scale: 0.3, grip: 0, face: 0, pos: [0.26, -0.3, -0.5], rot: [-0.15, 0.2, 0.12] },
 } as const satisfies Record<string, Hold>;
 type HoldKind = keyof typeof HOLDS;
@@ -94,7 +97,9 @@ export function holdFor(id: string | null): HoldKind | 'bare' {
   if (/shovel|spade/.test(id)) return 'shovel';
   if (/^axe/.test(id)) return 'axe';
   if (/^pick/.test(id)) return 'pick';
-  if (id === 'hammer') return 'hammer';
+  if (id === 'hammer' || id === 'torch' || id === 'rod') return 'hammer';
+  if (id === 'pistol') return 'pistol';
+  if (id === 'rifle') return 'rifle';
   return 'small';
 }
 
@@ -236,6 +241,70 @@ export class Viewmodel {
     return g;
   }
 
+  /** The thing in the hand, built and inked, or null (the body takes it into its own hand). */
+  get held(): Group | null {
+    return this.tool;
+  }
+
+  /** Where a held thing hangs while these hands hold it. */
+  get holder(): Group {
+    return this.toolHolder;
+  }
+
+  /** Where the right hand is, and the left when it is doing anything (else null). */
+  get rightHand(): Group {
+    return this.right;
+  }
+
+  /** The open left hand (shown with bare hands). */
+  get leftOpen(): Group {
+    return this.left;
+  }
+
+  get leftHand(): Group | null {
+    return this.left.visible ? this.left : this.support.visible ? this.support : null;
+  }
+
+  private builtHidden = false;
+  /**
+   * Hide the built hands and sleeves and keep only what they hold: the player's own arms (the
+   * character's body) reach to where these hands are instead.
+   */
+  ownArms(on: boolean): void {
+    if (on === this.builtHidden) return;
+    this.builtHidden = on;
+    for (const g of [
+      this.fistR,
+      this.openR,
+      this.openL,
+      this.armR,
+      this.armL,
+      this.supportArm,
+      this.support.children[0]!,
+    ])
+      for (const m of g.children) m.visible = !on;
+  }
+
+  /** Remake the hands in the character's skin and the sleeves in their top's colour. */
+  setLook(skin: string, sleeve: string): void {
+    setHandColours(skin, sleeve);
+    const redo = (g: Group, make: () => BufferGeometry) => {
+      const body = g.children[1] as Mesh;
+      const src = make();
+      const geo = linearised(src);
+      src.dispose();
+      this.made.push(geo);
+      body.geometry = geo;
+    };
+    redo(this.fistR, () => fistGeometry(1));
+    redo(this.openR, () => openHandGeometry(1));
+    redo(this.openL, () => openHandGeometry(-1));
+    redo(this.armR, () => forearmGeometry(1));
+    redo(this.armL, () => forearmGeometry(-1));
+    redo(this.supportArm, () => forearmGeometry(-1));
+    redo(this.support.children[0] as Group, () => fistGeometry(-1));
+  }
+
   /** Show this item in the hand (an item id, 'hammer', or null for bare hands). */
   setItem(id: string | null): void {
     if (id === this.item) return;
@@ -326,6 +395,16 @@ export class Viewmodel {
   }
 
   /** Call every frame. `speed` is how fast the player is walking (m/s). */
+  /**
+   * Shut the daylight off the hands (0 = full day, 1 = none): in a cave they go as dark as the
+   * walls, unless you are carrying a light.
+   */
+  darken(k: number): void {
+    const v = 1 - 0.9 * Math.min(1, Math.max(0, k));
+    this.toon.color.setScalar(v);
+    this.toon.emissive.set('#1c1611').multiplyScalar(v);
+  }
+
   update(dt: number, time: number, speed: number): void {
     this.bob += dt * (3 + speed * 1.6);
     if (this.kind) {

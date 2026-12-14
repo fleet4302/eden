@@ -113,4 +113,22 @@ describe('SaveManager', () => {
     await backend.save(2, { ...meta(), player: { x: NaN, y: 0, z: 0, yaw: 0, pitch: 0 } }, []);
     expect(await new SaveManager(backend, 2, new EditStore(), meta).load()).toBeNull();
   });
+
+  it('a world from before the land was reshaped starts fresh: its diggings are not laid over the new ground', async () => {
+    const backend = new MemoryBackend();
+    const edits = new EditStore();
+    for (let i = 0; i < 20; i++)
+      edits.applyBrush(flat, { mode: 'dig', x: 31, y: 9, z: 4, radius: 1.5, amount: 0.5 });
+    // Saved the normal way, then aged: the same world as an older build left it.
+    const old = new SaveManager(backend, 5, edits, meta);
+    old.update(1 / 60);
+    await old.save();
+    expect((await backend.loadChunks(5)).length).toBeGreaterThan(0);
+    await backend.save(5, { ...meta(), v: SAVE_VERSION - 1 }, []);
+    const fresh = new EditStore();
+    expect(await new SaveManager(backend, 5, fresh, meta).load()).toBeNull();
+    expect(fresh.size).toBe(0);
+    expect(await backend.loadMeta(5)).toBeNull();
+    expect((await backend.loadChunks(5)).length).toBe(0);
+  });
 });

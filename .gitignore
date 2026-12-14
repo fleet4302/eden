@@ -6,3 +6,4 @@ taste/**/source.*
 .DS_Store
 test-results/
 Claude outputs/
+ship-log.txt

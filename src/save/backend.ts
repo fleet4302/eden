@@ -1,3 +1,7 @@
+import type { BeastSave } from '../game/beasts';
+import type { SmallLifeSave } from '../game/smallLife';
+import type { Character } from '../character/character';
+import type { SavedPet } from '../gameplay/Animals';
 import { CONFIG } from '../data/config';
 import type { SavedPiece } from '../building/BuildStore';
 import type { SavedInventory } from '../gameplay/Inventory';
@@ -5,7 +9,11 @@ import type { ChunkEdit } from '../world/edits';
 import type { SavedBody } from '../physics/PhysicsWorld';
 import type { WaterChunk } from '../world/waterSim';
 
-export const SAVE_VERSION = 1;
+/**
+ * Bumped whenever the generated world changes shape, because old edits and positions would no
+ * longer fit the ground. 2: coast pass (2026-12-11; user: "Start fresh").
+ */
+export const SAVE_VERSION = 3;
 
 /** Everything about a world that is not terrain. */
 export interface SaveMeta {
@@ -23,6 +31,32 @@ export interface SaveMeta {
   build?: { clock: number; pieces: SavedPiece[] };
   /** Pack and hotbar (M8). */
   inv?: SavedInventory;
+  /** Campfires and crops (M13), and tamed animals. */
+  home?: {
+    fires: { x: number; y: number; z: number; lit: boolean }[];
+    plots: { crop: string; x: number; y: number; z: number; grown: number }[];
+  };
+  pets?: SavedPet[];
+  /** Trophies and rugs put up, traps set, guardians killed (animal pass). */
+  beasts?: Partial<BeastSave>;
+  life?: Partial<SmallLifeSave>;
+  /** Who you are (character creation), and what the Drifter's map has already led to. */
+  character?: Character;
+  mapFound?: string[];
+  /** Bicycles and where they stand (M15). */
+  bikes?: { x: number; y: number; z: number; yaw: number }[];
+  /** Boats and where they lie (M9). */
+  boats?: { kind: string; x: number; z: number; yaw: number; hp: number }[];
+  /** Days survived (M8.3). */
+  day?: number;
+  /** Body meters and corpse bags (M8.3). */
+  vitals?: { health: number; food: number; water: number; warmth: number; wounds: number };
+  bags?: {
+    x: number;
+    y: number;
+    z: number;
+    stacks: { item: string; n: number; uses?: number }[];
+  }[];
   /** Plants and rocks already gathered (M8): rounded positions. */
   gathered?: string[];
   /** Recipes already looked at in the crafting list (the rest show as new). */

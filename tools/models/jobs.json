@@ -1,0 +1,380 @@
+[
+  {
+    "name": "wolf",
+    "src": "Ultimate Animated Animals - July 2021-20261213T195939Z-1-001/Ultimate Animated Animals - July 2021/glTF/Wolf.gltf",
+    "out": "animals/wolf.glb",
+    "tris": 1300,
+    "clips": [
+      "Idle",
+      "Idle_2",
+      "Idle_Headlow",
+      "Idle_2_HeadLow",
+      "Eating",
+      "Walk",
+      "Gallop",
+      "Attack",
+      "Attack_Headbutt",
+      "Attack_Kick",
+      "Death",
+      "Idle_HitReact1"
+    ],
+    "val": 0.62,
+    "sat": 0.5
+  },
+  {
+    "name": "fox",
+    "src": "Ultimate Animated Animals - July 2021-20261213T195939Z-1-001/Ultimate Animated Animals - July 2021/glTF/Fox.gltf",
+    "out": "animals/fox.glb",
+    "tris": 1100,
+    "clips": [
+      "Idle",
+      "Idle_2",
+      "Idle_Headlow",
+      "Idle_2_HeadLow",
+      "Eating",
+      "Walk",
+      "Gallop",
+      "Attack",
+      "Attack_Headbutt",
+      "Attack_Kick",
+      "Death",
+      "Idle_HitReact1"
+    ],
+    "val": 0.75,
+    "sat": 0.7
+  },
+  {
+    "name": "deer",
+    "src": "Ultimate Animated Animals - July 2021-20261213T195939Z-1-001/Ultimate Animated Animals - July 2021/glTF/Deer.gltf",
+    "out": "animals/deer.glb",
+    "tris": 1300,
+    "clips": [
+      "Idle",
+      "Idle_2",
+      "Idle_Headlow",
+      "Idle_2_HeadLow",
+      "Eating",
+      "Walk",
+      "Gallop",
+      "Attack",
+      "Attack_Headbutt",
+      "Attack_Kick",
+      "Death",
+      "Idle_HitReact1"
+    ],
+    "val": 0.74,
+    "sat": 0.6
+  },
+  {
+    "name": "stag",
+    "src": "Ultimate Animated Animals - July 2021-20261213T195939Z-1-001/Ultimate Animated Animals - July 2021/glTF/Stag.gltf",
+    "out": "animals/stag.glb",
+    "tris": 1700,
+    "clips": [
+      "Idle",
+      "Idle_2",
+      "Idle_Headlow",
+      "Idle_2_HeadLow",
+      "Eating",
+      "Walk",
+      "Gallop",
+      "Attack",
+      "Attack_Headbutt",
+      "Attack_Kick",
+      "Death",
+      "Idle_HitReact1"
+    ],
+    "val": 0.7,
+    "sat": 0.6
+  },
+  {
+    "name": "horse",
+    "src": "Ultimate Animated Animals - July 2021-20261213T195939Z-1-001/Ultimate Animated Animals - July 2021/glTF/Horse.gltf",
+    "out": "animals/horse.glb",
+    "tris": 1500,
+    "clips": [
+      "Idle",
+      "Idle_2",
+      "Idle_Headlow",
+      "Idle_2_HeadLow",
+      "Eating",
+      "Walk",
+      "Gallop",
+      "Attack",
+      "Attack_Headbutt",
+      "Attack_Kick",
+      "Death",
+      "Idle_HitReact1"
+    ],
+    "val": 0.7,
+    "sat": 0.6
+  },
+  {
+    "name": "mule",
+    "src": "Ultimate Animated Animals - July 2021-20261213T195939Z-1-001/Ultimate Animated Animals - July 2021/glTF/Donkey.gltf",
+    "out": "animals/mule.glb",
+    "tris": 1400,
+    "clips": [
+      "Idle",
+      "Idle_2",
+      "Idle_Headlow",
+      "Idle_2_HeadLow",
+      "Eating",
+      "Walk",
+      "Gallop",
+      "Attack",
+      "Attack_Headbutt",
+      "Attack_Kick",
+      "Death",
+      "Idle_HitReact1"
+    ],
+    "val": 0.7,
+    "sat": 0.5
+  },
+  {
+    "name": "cow",
+    "src": "Ultimate Animated Animals - July 2021-20261213T195939Z-1-001/Ultimate Animated Animals - July 2021/glTF/Cow.gltf",
+    "out": "animals/cow.glb",
+    "tris": 1500,
+    "clips": [
+      "Idle",
+      "Idle_2",
+      "Idle_Headlow",
+      "Idle_2_HeadLow",
+      "Eating",
+      "Walk",
+      "Gallop",
+      "Attack",
+      "Attack_Headbutt",
+      "Attack_Kick",
+      "Death",
+      "Idle_HitReact1"
+    ],
+    "val": 0.74,
+    "sat": 0.55
+  },
+  {
+    "name": "bull",
+    "src": "Ultimate Animated Animals - July 2021-20261213T195939Z-1-001/Ultimate Animated Animals - July 2021/glTF/Bull.gltf",
+    "out": "animals/bull.glb",
+    "tris": 1500,
+    "clips": [
+      "Idle",
+      "Idle_2",
+      "Idle_Headlow",
+      "Idle_2_HeadLow",
+      "Eating",
+      "Walk",
+      "Gallop",
+      "Attack",
+      "Attack_Headbutt",
+      "Attack_Kick",
+      "Death",
+      "Idle_HitReact1"
+    ],
+    "val": 0.7,
+    "sat": 0.55
+  },
+  {
+    "name": "dog",
+    "src": "Ultimate Animated Animals - July 2021-20261213T195939Z-1-001/Ultimate Animated Animals - July 2021/glTF/Husky.gltf",
+    "out": "animals/dog.glb",
+    "tris": 1300,
+    "clips": [
+      "Idle",
+      "Idle_2",
+      "Idle_Headlow",
+      "Idle_2_HeadLow",
+      "Eating",
+      "Walk",
+      "Gallop",
+      "Attack",
+      "Attack_Headbutt",
+      "Attack_Kick",
+      "Death",
+      "Idle_HitReact1"
+    ],
+    "val": 0.72,
+    "sat": 0.5,
+    "tint": "#8a7458",
+    "tintK": 0.5
+  },
+  {
+    "name": "pig",
+    "src": "Farm Animals Animated  by Quaternius/Blends/Pig.blend",
+    "out": "animals/pig.glb",
+    "tris": 562,
+    "val": 0.78,
+    "sat": 0.5
+  },
+  {
+    "name": "sheep",
+    "src": "Farm Animals Animated  by Quaternius/Blends/Sheep.blend",
+    "out": "animals/sheep.glb",
+    "tris": 612,
+    "val": 0.74,
+    "sat": 0.4
+  },
+  {
+    "name": "boar",
+    "src": "boar.blend",
+    "out": "animals/boar.glb",
+    "tris": 572,
+    "colours": {
+      "material": "#3d3229"
+    }
+  },
+  {
+    "name": "cat",
+    "src": "Animal Pack Vol.2 by @Quaternius/Animal Pack Vol.2 by @Quaternius/FBX/Cat.fbx",
+    "out": "animals/cat.glb",
+    "tris": 807,
+    "colours": {
+      "grey": "#8a7a5c",
+      "white": "#b3a587",
+      "pink": "#4a3a30"
+    }
+  },
+  {
+    "name": "mouse",
+    "src": "Easy Animated Enemy Pack - Jan 2019/FBX/Rat.fbx",
+    "out": "animals/mouse.glb",
+    "tris": 320,
+    "stripPrefix": true,
+    "colours": {
+      "grey": "#6b5a48",
+      "pink": "#8a6a5c"
+    }
+  },
+  {
+    "name": "snake",
+    "src": "Easy Animated Enemy Pack - Jan 2019/FBX/Snake.fbx",
+    "out": "animals/snake.glb",
+    "tris": 500,
+    "stripPrefix": true,
+    "colours": {
+      "darkgreen": "#5a5536",
+      "lightgreen": "#75704a",
+      "yellow": "#8a8054",
+      "purple": "#3b3626",
+      "darkred": "#3b2a22",
+      "red": "#4a2f26",
+      "teeth": "#cfc8b0"
+    }
+  },
+  {
+    "name": "adder",
+    "src": "Easy Animated Enemy Pack - Jan 2019/FBX/Snake_angry.fbx",
+    "out": "animals/adder.glb",
+    "tris": 500,
+    "stripPrefix": true,
+    "colours": {
+      "darkgreen": "#3a342a",
+      "lightgreen": "#857a55",
+      "yellow": "#9a8c5c",
+      "purple": "#241f18",
+      "darkred": "#3b2a22",
+      "red": "#5a2f24",
+      "teeth": "#cfc8b0"
+    }
+  },
+  {
+    "name": "shark",
+    "src": "Animated Fish Pack by @Quaternius-20261213T200208Z-1-001/Animated Fish Pack by @Quaternius/FBX/Shark.fbx",
+    "out": "animals/shark.glb",
+    "tris": 644,
+    "val": 0.6,
+    "sat": 0.4,
+    "forward": [0, -1]
+  },
+  {
+    "name": "whale",
+    "src": "Animated Fish Pack by @Quaternius-20261213T200208Z-1-001/Animated Fish Pack by @Quaternius/FBX/Whale.fbx",
+    "out": "animals/whale.glb",
+    "tris": 452,
+    "val": 0.5,
+    "sat": 0.4,
+    "forward": [0, -1]
+  },
+  {
+    "name": "fish",
+    "src": "Animated Fish Pack by @Quaternius-20261213T200208Z-1-001/Animated Fish Pack by @Quaternius/FBX/Fish1.fbx",
+    "out": "animals/fish.glb",
+    "tris": 300,
+    "val": 0.7,
+    "sat": 0.4,
+    "forward": [0, -1]
+  },
+  {
+    "name": "knife",
+    "src": "Survival Pack - Sept 2020/FBX/Knife.fbx",
+    "out": "props/knife.glb",
+    "tris": null,
+    "val": 0.7,
+    "sat": 0.5
+  },
+  {
+    "name": "beartrap",
+    "src": "Survival Pack - Sept 2020/FBX/BearTrap_Open.fbx",
+    "out": "props/beartrap.glb",
+    "tris": null,
+    "val": 0.7,
+    "sat": 0.5
+  },
+  {
+    "name": "beartrap-shut",
+    "src": "Survival Pack - Sept 2020/FBX/BearTrap_Closed.fbx",
+    "out": "props/beartrap-shut.glb",
+    "tris": null,
+    "val": 0.7,
+    "sat": 0.5
+  },
+  {
+    "name": "steak",
+    "src": "Ultimate Food Pack - Oct 2019/FBX/Steak.fbx",
+    "out": "props/steak.glb",
+    "tris": null,
+    "val": 0.8,
+    "sat": 0.6
+  },
+  {
+    "name": "drumstick",
+    "src": "Ultimate Food Pack - Oct 2019/FBX/ChickenLeg.fbx",
+    "out": "props/drumstick.glb",
+    "tris": null,
+    "val": 0.8,
+    "sat": 0.6
+  },
+  {
+    "name": "egg",
+    "src": "Ultimate Food Pack - Oct 2019/FBX/Egg_Whole.fbx",
+    "out": "props/egg.glb",
+    "tris": null,
+    "val": 0.8,
+    "sat": 0.6
+  },
+  {
+    "name": "egg-fried",
+    "src": "Ultimate Food Pack - Oct 2019/FBX/Egg_Fried.fbx",
+    "out": "props/egg-fried.glb",
+    "tris": null,
+    "val": 0.8,
+    "sat": 0.6
+  },
+  {
+    "name": "sausage",
+    "src": "Ultimate Food Pack - Oct 2019/FBX/Sausage_Raw.fbx",
+    "out": "props/sausage.glb",
+    "tris": null,
+    "val": 0.8,
+    "sat": 0.6
+  },
+  {
+    "name": "bacon",
+    "src": "Ultimate Food Pack - Oct 2019/FBX/Bacon_Uncooked.fbx",
+    "out": "props/bacon.glb",
+    "tris": null,
+    "val": 0.8,
+    "sat": 0.6
+  }
+]

@@ -88,6 +88,37 @@ const KINDS = {
     wander: [2.2, 0.45],
     shape: 1,
   },
+  // Pale moths that come out under the trees as the light goes (forest pass).
+  moths: {
+    count: 26,
+    box: [30, 5],
+    size: 95,
+    color: '#cfc8b4',
+    glow: false,
+    fall: 0,
+    wander: [1.8, 0.7],
+    shape: 1,
+  },
+  // Will-o'-the-wisps over the marsh at night (marsh pass): few, pale, slow, low over the water.
+  wisps: {
+    count: 7,
+    box: [70, 2.2],
+    size: 190,
+    color: '#a9e6cf',
+    glow: true,
+    fall: 0,
+    wander: [3.5, 0.16],
+  },
+  // What the blight gives off (blight pass): pale motes that rise instead of falling.
+  spores: {
+    count: 120,
+    box: [36, 14],
+    size: 30,
+    color: '#d9d3b4',
+    glow: true,
+    fall: -0.22,
+    wander: [1.0, 0.25],
+  },
   dragonflies: {
     count: 10,
     box: [36, 3],
@@ -108,6 +139,26 @@ const KINDS = {
     wander: [3.5, 0.22],
     shape: 3,
     flatY: -0.55,
+  },
+  // Bats out of a cave mouth at dusk, and bees round a wild hive (animal pass).
+  bats: {
+    count: 60,
+    box: [44, 16],
+    size: 80,
+    color: '#0e0d0f',
+    glow: false,
+    fall: 0,
+    wander: [6.5, 1.6],
+    shape: 1,
+  },
+  bees: {
+    count: 40,
+    box: [10, 3],
+    size: 34,
+    color: '#2a2210',
+    glow: false,
+    fall: 0,
+    wander: [2.4, 1.4],
   },
 } as const satisfies Record<string, Kind>;
 export type AmbientKind = keyof typeof KINDS;
@@ -209,8 +260,18 @@ export function ambientMix(
   const night = 1 - daylight;
   const low = height < 60 ? 1 : 0;
   const wet = biome === Biome.Marsh ? 1 : nearWater ? 0.7 : 0;
-  const woods = biome === Biome.AncientForest ? 1 : biome === Biome.PineHighland ? 0.4 : 0;
-  const lush = biome === Biome.Grassland || biome === Biome.Moor ? 0.35 : 0;
+  const woods =
+    biome === Biome.AncientForest
+      ? 1
+      : biome === Biome.Forest
+        ? 0.7
+        : biome === Biome.PineHighland
+          ? 0.4
+          : 0;
+  // Dusk and dawn: neither full day nor deep night.
+  const dusk = 1 - Math.abs(daylight * 2 - 1);
+  const lush =
+    biome === Biome.Forest ? 0.45 : biome === Biome.Grassland || biome === Biome.Moor ? 0.35 : 0;
   const dead = biome === Biome.Blight ? 1 : 0;
   const dry = biome === Biome.Desert || biome === Biome.Alpine;
   return {
@@ -219,9 +280,16 @@ export function ambientMix(
     leaves: woods * (biome === Biome.AncientForest ? 1 : 0.3),
     ash: dead,
     butterflies: dry || dead ? 0 : low * daylight * Math.min(1, lush * 2.4 + woods * 0.4),
+    moths: low * woods * Math.min(1, dusk * 1.4 + night * 0.35),
     dragonflies: dry || dead ? 0 : low * daylight * wet,
+    // Marsh lights show only in the marsh and only once it is dark.
+    wisps: biome === Biome.Marsh ? low * Math.max(0, night * 1.6 - 0.6) : 0,
+    spores: dead * (0.45 + 0.55 * night),
     // Fish show in the shallows by the sea (the points sit just under sea level).
     fish: height < 12 && height > -2 ? 0.55 + 0.45 * daylight : 0,
+    // Set by the game from what is near (a cave mouth at dusk, a hive by day).
+    bats: 0,
+    bees: 0,
   };
 }
 
@@ -280,8 +348,13 @@ export class Ambient {
     leaves: 0,
     ash: 0,
     butterflies: 0,
+    moths: 0,
+    wisps: 0,
+    spores: 0,
     dragonflies: 0,
     fish: 0,
+    bats: 0,
+    bees: 0,
   };
   private readonly birds: Bird[] = [];
   private readonly birdMaterial: ShaderMaterial;
@@ -299,6 +372,11 @@ export class Ambient {
       butterflies: makePoints(KINDS.butterflies, 5),
       dragonflies: makePoints(KINDS.dragonflies, 6),
       fish: makePoints(KINDS.fish, 7),
+      moths: makePoints(KINDS.moths, 8),
+      wisps: makePoints(KINDS.wisps, 9),
+      spores: makePoints(KINDS.spores, 10),
+      bats: makePoints(KINDS.bats, 11),
+      bees: makePoints(KINDS.bees, 12),
     };
     for (const p of Object.values(this.points)) this.group.add(p);
 

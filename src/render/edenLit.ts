@@ -48,6 +48,11 @@ export const edenUniforms = {
   uPLPos: { value: Array.from({ length: MAX_POINT_LIGHTS }, () => new Vector4()) },
   uPLColor: { value: Array.from({ length: MAX_POINT_LIGHTS }, () => new Color(0, 0, 0)) },
   uTime: { value: 0 },
+  /**
+   * How deep in a cave the camera is, 0..1 (caves, 2026-12-11). Things close to the camera
+   * lose the sun and sky by this much, so your own hands go dark with the walls round you.
+   */
+  uSkyDim: { value: 0 },
 } satisfies Record<string, IUniform>;
 
 /** Fog (08 R2) — include in every fragment shader that draws world geometry. */
@@ -98,18 +103,25 @@ export const EDEN_POINT_LIGHTS_GLSL = /* glsl */ `
 const vertexShader = /* glsl */ `
   attribute vec4 color;
   varying vec3 vColor;
+  /** Share of the sun and sky that reaches this vertex (colour alpha; 1 unless in a cave). */
+  varying float vSky;
   varying vec3 vWorldNormal;
   varying vec3 vWorldPos;
   /** x = how far the top of a plant leans in the wind (m per m of height), y = gust speed. */
   uniform vec2 uSway;
   uniform float uTime;
   #include <common>
+  #include <skinning_pars_vertex>
   #include <shadowmap_pars_vertex>
   void main() {
     #include <beginnormal_vertex>
+    #include <skinbase_vertex>
+    #include <skinnormal_vertex>
     #include <defaultnormal_vertex>
     #include <begin_vertex>
-    vec3 instNormal = normal;
+    #include <skinning_vertex>
+    // Skinned models (animals, people): the normal after the bones have had their say.
+    vec3 instNormal = objectNormal;
     #ifdef USE_INSTANCING
       instNormal = mat3(instanceMatrix) * normal;
       if (uSway.x > 0.0) {
@@ -127,6 +139,7 @@ const vertexShader = /* glsl */ `
     #include <shadowmap_vertex>
     // Vertex colours are stored in sRGB; lighting happens in linear.
     vColor = pow(color.rgb, vec3(2.2));
+    vSky = color.a;
     vWorldNormal = normalize(mat3(modelMatrix) * instNormal);
     vec4 wpos = vec4(transformed, 1.0);
     #ifdef USE_INSTANCING
@@ -149,7 +162,9 @@ const fragmentShader = /* glsl */ `
   /** x = y where the gradient starts, y = y where it ends, z = darkest factor. */
   uniform vec3 uHeightGradient;
   uniform vec3 uTint;
+  uniform float uSkyDim;
   varying vec3 vColor;
+  varying float vSky;
   varying vec3 vWorldNormal;
   varying vec3 vWorldPos;
   #include <common>
@@ -195,7 +210,10 @@ const fragmentShader = /* glsl */ `
     float stain = grimeNoise(vWorldPos * 0.11) * 0.65 + grimeNoise(vWorldPos * 0.43 + 7.3) * 0.35;
     float dirt = smoothstep(0.38, 0.72, stain) * (0.6 + 0.4 * (1.0 - clamp(N.y, 0.0, 1.0)));
     albedo *= 1.0 - uGrime * dirt;
-    vec3 col = albedo * (ambient + uSunColor * facet * shadow);
+    // Sun and sky reach only as far as the rock lets them: not into a cave, and not onto what
+    // you carry while you stand in one. Lamps (below) are untouched.
+    float sky = vSky * (1.0 - uSkyDim * (1.0 - smoothstep(5.0, 14.0, camDist)));
+    vec3 col = albedo * (ambient + uSunColor * facet * shadow) * sky;
     // Night flattens colour towards grey (measured: turf #7d5c3b → #2d2a26).
     col = mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, uSaturation);
     // Lamps keep their full warmth: added after the desaturation.

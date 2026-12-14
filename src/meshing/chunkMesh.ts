@@ -1,5 +1,14 @@
 import { hash32 } from '../core/hash';
-import { FACE_JITTER, TERRAIN_COLORS, VERTEX_JITTER, hexToRgb } from '../data/terrain';
+import {
+  Biome,
+  FACE_JITTER,
+  TERRAIN_COLORS,
+  TerrainMat,
+  VERTEX_JITTER,
+  hexToRgb,
+} from '../data/terrain';
+import { PALETTE } from '../data/palette';
+import { caveSky } from '../world/caves';
 import { CHUNK_SIZE, PAD_LO, SAMPLES } from '../world/coords';
 import { HASH_TAG, type ColumnData, type WorldGen } from '../world/density';
 import type { PaddedEdit } from '../world/edits';
@@ -45,6 +54,94 @@ export function createMeshScratch(): MeshScratch {
 }
 
 const PALETTE_RGB = TERRAIN_COLORS.map(hexToRgb);
+const WOODS = {
+  turf: hexToRgb(PALETTE.woods.turf),
+  litter: hexToRgb(PALETTE.woods.litter),
+  floor: hexToRgb(PALETTE.woods.floor),
+  moss: hexToRgb(PALETTE.woods.moss),
+  mossRock: hexToRgb(PALETTE.woods.mossRock),
+  rut: hexToRgb(PALETTE.woods.rut),
+};
+const WET = {
+  sedge: hexToRgb(PALETTE.marsh.sedge),
+  sedgeBright: hexToRgb(PALETTE.marsh.sedgeBright),
+  mud: hexToRgb(PALETTE.marsh.mudWet),
+};
+const DEAD = {
+  ash: hexToRgb(PALETTE.blight.ash),
+  ashDeep: hexToRgb(PALETTE.blight.ashDeep),
+  vein: hexToRgb(PALETTE.blight.vein),
+  veinEdge: hexToRgb(PALETTE.blight.veinEdge),
+  veinDeep: hexToRgb(PALETTE.blight.veinDeep),
+};
+
+/**
+ * Colour of a terrain face by where it lies (forest pass, 2026-12-11), before shading. The
+ * green wood has living turf with drifts of leaf litter; the ancient wood has a dark floor
+ * with moss, and moss creeps over its rock; a cart track shows two darker ruts. Everything
+ * else keeps its material's own colour. `border` is the column's slow noise (-1..1), `track`
+ * the track field (0..1). Pure, so the look can be tested.
+ */
+export function groundColour(
+  mat: number,
+  biome: number,
+  border: number,
+  track: number,
+  up: boolean,
+  /** World height of the face, and (blight only) how deep in the blight it lies, 0..1. */
+  y = 10,
+  deep = 0,
+): readonly [number, number, number] {
+  if (biome === Biome.Forest) {
+    if (mat === TerrainMat.Grass) return border < -0.42 ? WOODS.litter : WOODS.turf;
+    if (mat === TerrainMat.Rock && up && border > 0.1) return WOODS.mossRock;
+  } else if (biome === Biome.AncientForest) {
+    if (mat === TerrainMat.ForestFloor) return border > 0.18 ? WOODS.moss : WOODS.floor;
+    if ((mat === TerrainMat.Rock || mat === TerrainMat.Dirt) && up && border > -0.25)
+      return track > 0 && mat === TerrainMat.Dirt ? PALETTE_RGB[mat]! : WOODS.mossRock;
+  }
+  // Marsh (user: "rank and alive"): green sedge over everything above the water, brightest on
+  // the firm ground; black mud at the water's edge and under it.
+  if (biome === Biome.Marsh && mat === TerrainMat.Mud && up) {
+    if (y < 0.25) return WET.mud;
+    return y > 1.05 || border > 0.35 ? WET.sedgeBright : WET.sedge;
+  }
+  // Blight: ash, darker towards its heart (here `crag` is depth), with pale veins over it
+  // (`track` is the vein) that thicken and brighten as the heart nears.
+  if (biome === Biome.Blight && (mat === TerrainMat.Ash || mat === TerrainMat.Dirt)) {
+    if (track > 0.62) return deep > 0.6 ? DEAD.veinDeep : DEAD.vein;
+    if (track > 0.42) return DEAD.veinEdge;
+    return deep > 0.5 ? DEAD.ashDeep : DEAD.ash;
+  }
+  // Wheel ruts: two lines either side of the middle of a track.
+  if (mat === TerrainMat.Dirt && track > 0.55 && track < 0.8) return WOODS.rut;
+  return PALETTE_RGB[mat]!;
+}
+
+const ROCKY: readonly boolean[] = TERRAIN_COLORS.map(
+  (_, m) => m === TerrainMat.Rock || m === TerrainMat.Basalt,
+);
+const SANDY: readonly boolean[] = TERRAIN_COLORS.map((_, m) => m === TerrainMat.Sand);
+
+/**
+ * Brightness of a terrain face before the per-face jitter (coast pass, 2026-12-11), so ground is
+ * not one flat colour: `border` (the column's slow noise, -1..1) gives every material light and
+ * dark patches; rock shows faint strata; and rock and sand go dark where the tide wets them.
+ * Pure, so the look can be tested.
+ */
+export function groundShade(mat: number, y: number, border: number): number {
+  let k = 1 + 0.07 * border;
+  if (ROCKY[mat]) {
+    k *= 1 + 0.07 * Math.sin(y * 1.9 + border * 2.4);
+    // Wet black rock from the low-water mark up to the splash line.
+    const dry = (y - 0.2 + border * 0.7) / 2.6;
+    k *= 0.52 + 0.48 * Math.min(1, Math.max(0, dry));
+  } else if (SANDY[mat]) {
+    const dry = (y + 0.3 + border * 0.25) / 1.3;
+    k *= 0.7 + 0.3 * Math.min(1, Math.max(0, dry));
+  }
+  return k;
+}
 
 /**
  * Mesh one chunk: density → surface nets → flat-shaded, non-indexed triangles with per-face
@@ -123,7 +220,13 @@ export function buildChunkMesh(
     const sz = Math.floor(solid / (N * N));
     const placed = edit ? edit.mat[solid]! : 0;
     const mat = placed !== 0 ? placed : gen.material(col, sx + sz * N, wy0 + sy);
-    const rgb = PALETTE_RGB[mat]!;
+    const ci = sx + sz * N;
+    const border = col.border[ci]!;
+    const shade = groundShade(mat, wy0 + sy, border);
+    // How much of the sky's light reaches this face (in a cave: less and less, then none).
+    const sky = col.caves
+      ? Math.round(255 * caveSky(col.caves, wx0 + sx, wy0 + sy, wz0 + sz))
+      : 255;
 
     // Split along the shorter diagonal for nicer facets.
     const acx = vpos[a]! - vpos[c]!;
@@ -168,11 +271,25 @@ export function buildChunkMesh(
       nx = Math.round((nx / len) * 127);
       ny = Math.round((ny / len) * 127);
       nz = Math.round((nz / len) * 127);
+      // What the player laid keeps its own colour; the land takes its biome's.
+      const rgb =
+        placed !== 0
+          ? PALETTE_RGB[mat]!
+          : groundColour(
+              mat,
+              col.biome[ci]!,
+              border,
+              col.track[ci]!,
+              ny > 70,
+              wy0 + sy,
+              col.crag[ci],
+            );
 
       const jit =
-        1 +
-        ((hash32(seed, ex, ey, ez, axis * 2 + t, HASH_TAG.face) / 4294967296) * 2 - 1) *
-          FACE_JITTER;
+        (1 +
+          ((hash32(seed, ex, ey, ez, axis * 2 + t, HASH_TAG.face) / 4294967296) * 2 - 1) *
+            FACE_JITTER) *
+        shade;
       const r = Math.min(255, Math.round(rgb[0] * jit));
       const g = Math.min(255, Math.round(rgb[1] * jit));
       const bl = Math.min(255, Math.round(rgb[2] * jit));
@@ -190,7 +307,7 @@ export function buildChunkMesh(
         C[out * 4] = r;
         C[out * 4 + 1] = g;
         C[out * 4 + 2] = bl;
-        C[out * 4 + 3] = 255;
+        C[out * 4 + 3] = sky;
         if (y < minY) minY = y;
         if (y > maxY) maxY = y;
         out++;

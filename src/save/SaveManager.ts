@@ -46,6 +46,11 @@ export class SaveManager {
         this.backend.loadChunks(this.seed),
         this.backend.loadWater(this.seed),
       ]);
+      if (meta && meta.v !== SAVE_VERSION) {
+        // A world from before the land was reshaped: its diggings no longer fit. Start it fresh.
+        await this.backend.wipe(this.seed);
+        return null;
+      }
       for (const c of chunks) this.edits.load(c);
       if (this.water) for (const c of water) this.water.load(c);
       return validMeta(meta) ? meta : null;

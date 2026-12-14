@@ -396,7 +396,19 @@ try {
           const w = g.waterAt(x, z);
           if (w.level < 1) continue;
           const sp = Math.hypot(w.flowX, w.flowZ);
-          if (sp > 0.5 && !river) river = { x, z, ...w };
+          // Mid-channel: the water flows 3 m to every side too (a bank point can be ankle deep).
+          if (sp > 0.5 && !river) {
+            const mid = [
+              [3, 0],
+              [-3, 0],
+              [0, 3],
+              [0, -3],
+            ].every(([dx, dz]) => {
+              const n = g.waterAt(x + dx, z + dz);
+              return n.level >= 1 && Math.hypot(n.flowX, n.flowZ) > 0.5;
+            });
+            if (mid) river = { x, z, ...w };
+          }
           // Take a lake point with lake all around it, so it is out of the shallows.
           if (sp === 0 && !lake) {
             let open = true;
@@ -711,10 +723,13 @@ try {
     const tp = await phone.newPage();
     tp.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
     tp.on('pageerror', (e) => errors.push(e.message));
+    const phoneFrom = Date.now();
     await tp.goto(url.replace('touch=0', 'touch=1'));
+    // Two software-drawn pages share one core here, so this is slow; say how slow.
     await tp.waitForFunction(() => window.__EDEN__?.game?.player.grounded, null, {
-      timeout: 180000,
+      timeout: 600000,
     });
+    console.log(`phone world ready after ${Math.round((Date.now() - phoneFrom) / 1000)} s`);
     await tp.addStyleTag({ content: '.lil-gui, .eden-stats { display: none !important; }' });
     const cdp = await phone.newCDPSession(tp);
     const touch = (type, points) =>

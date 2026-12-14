@@ -1,0 +1,291 @@
+/*
+ * The character screen (character creation, 2026-12-13). One layout for a desk (you on the
+ * left, the choices on the right) and one for a phone (you on top, the choices under your
+ * thumbs). Colours come from the two UI themes' variables.
+ */
+.eden-char {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(460px, 44vw);
+  background: #070605;
+  animation: eden-fade 0.25s ease-out;
+}
+
+.eden-char-view {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  cursor: grab;
+  touch-action: none;
+  /* The pause blur is for the world behind, not for you. */
+  filter: none !important;
+}
+
+.eden-char-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 22px 24px 16px;
+  background: var(--ui-well);
+  border-left: 1px solid var(--ui-line);
+  color: var(--ui-ink);
+  font: 400 15px/1.3 var(--font-sans);
+}
+
+.eden-char-title {
+  margin-bottom: 12px;
+  font: 400 28px/1 var(--font-title);
+  letter-spacing: var(--title-track);
+  text-transform: uppercase;
+}
+
+.eden-char-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+  border-bottom: 1px solid var(--ui-line);
+}
+
+.eden-char-btn {
+  min-height: 40px;
+  padding: 8px 12px;
+  background: none;
+  border: 1px solid var(--ui-line);
+  color: var(--ui-ink);
+  font: inherit;
+  letter-spacing: 0.04em;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    color 0.09s,
+    border-color 0.09s;
+}
+
+.eden-char-btn:hover:not(:disabled) {
+  color: var(--ui-accent);
+  border-color: var(--ui-accent);
+}
+
+.eden-char-btn:disabled {
+  color: var(--ui-ink-soft);
+  cursor: default;
+  opacity: 0.75;
+}
+
+.eden-char-tab {
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--ui-ink-soft);
+}
+
+.eden-char-tab.on {
+  color: var(--ui-ink);
+  border-bottom-color: var(--ui-accent);
+}
+
+.eden-char-content {
+  flex: 1;
+  min-height: 0;
+  padding: 12px 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.eden-char-h {
+  margin: 14px 0 6px;
+  color: var(--ui-ink-soft);
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.eden-char-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.eden-char-opts.eden-char-col {
+  flex-direction: column;
+}
+
+.eden-char-opt.on {
+  border-color: var(--ui-accent);
+  box-shadow: inset 3px 0 0 var(--ui-accent);
+}
+
+.eden-char-opt small {
+  display: block;
+  margin-top: 3px;
+  color: var(--ui-ink-soft);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+
+.eden-char-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0;
+}
+
+.eden-char-swatch {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 2px solid var(--ui-line);
+  cursor: pointer;
+}
+
+.eden-char-swatch.on {
+  border-color: var(--ui-accent);
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
+}
+
+.eden-char-slider {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+
+.eden-char-slider input {
+  width: 100%;
+  accent-color: var(--ui-accent);
+}
+
+.eden-char-lines {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-left: 2px solid var(--ui-accent);
+  color: var(--ui-ink-soft);
+  font-size: 13px;
+}
+
+.eden-char-name {
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 10px;
+  background: none;
+  border: none;
+  border-bottom: 2px solid var(--ui-accent);
+  color: var(--ui-ink);
+  font: 400 24px/1.2 var(--font-title);
+  outline: none;
+}
+
+.eden-char-keep {
+  display: block;
+  margin-top: 18px;
+  color: var(--ui-ink-soft);
+  font-size: 12px;
+}
+
+.eden-char-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ui-line);
+}
+
+.eden-char-begin {
+  margin-left: auto;
+  min-width: 120px;
+  border-color: var(--ui-accent);
+  color: var(--ui-accent);
+  font-size: 17px;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.eden-char-note {
+  margin-top: 8px;
+  color: var(--ui-ink-soft);
+  font-size: 12px;
+}
+
+/* A phone, or any tall narrow window: you on top, the choices below, tabs along the bottom. */
+@media (max-width: 760px), (orientation: portrait) {
+  .eden-char {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 44% 56%;
+  }
+
+  .eden-char-panel {
+    padding: 10px max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom))
+      max(14px, env(safe-area-inset-left));
+    border-left: none;
+    border-top: 1px solid var(--ui-line);
+  }
+
+  .eden-char-title {
+    display: none;
+  }
+
+  .eden-char-tabs {
+    order: 3;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    border-top: 1px solid var(--ui-line);
+    border-bottom: none;
+  }
+
+  .eden-char-tab {
+    flex: 0 0 auto;
+    min-height: 48px;
+    border-bottom: none;
+    border-top: 2px solid transparent;
+  }
+
+  .eden-char-tab.on {
+    border-top-color: var(--ui-accent);
+  }
+
+  .eden-char-bar {
+    order: 2;
+    padding: 8px 0;
+  }
+
+  .eden-char-bar .eden-char-btn {
+    flex: 1 1 auto;
+    padding: 8px 8px;
+    font-size: 13px;
+    text-align: center;
+  }
+
+  .eden-char-slider {
+    grid-template-columns: 84px minmax(0, 1fr);
+  }
+
+  .eden-char-btn {
+    min-height: 48px;
+  }
+
+  .eden-char-swatch {
+    width: 48px;
+    height: 48px;
+  }
+
+  .eden-char-bar .eden-char-begin {
+    flex: 1 1 100%;
+    min-height: 52px;
+    margin-left: 0;
+    font-size: 17px;
+  }
+}
+
+/* Landscape phones: side by side, but everything thumb-sized. */
+.eden-char-touch .eden-char-btn {
+  min-height: 48px;
+}
+
+.eden-char-touch .eden-char-swatch {
+  width: 48px;
+  height: 48px;
+}

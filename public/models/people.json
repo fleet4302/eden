@@ -1,0 +1,756 @@
+{
+  "man": {
+    "pieces": {
+      "top": {
+        "adventurer": {
+          "roles": ["skin", "dye", "fixed"],
+          "tris": 3528,
+          "dye": "#2e2b23"
+        },
+        "beach": {
+          "roles": ["skin", "dye"],
+          "tris": 2778,
+          "dye": "#62615c"
+        },
+        "casual2": {
+          "roles": ["skin", "dye"],
+          "tris": 2806,
+          "dye": "#62615c"
+        },
+        "casual": {
+          "roles": ["skin", "dye"],
+          "tris": 3048,
+          "dye": "#35303c"
+        },
+        "farmer": {
+          "roles": ["fixed", "dye", "skin"],
+          "tris": 3358,
+          "dye": "#282c2e"
+        },
+        "king": {
+          "roles": ["skin", "dye", "fixed"],
+          "tris": 4772,
+          "dye": "#31343a"
+        },
+        "punk": {
+          "roles": ["skin", "fixed", "dye"],
+          "tris": 2958,
+          "dye": "#767676"
+        },
+        "spacesuit": {
+          "roles": ["fixed", "dye"],
+          "tris": 4022,
+          "dye": "#757270"
+        },
+        "suit": {
+          "roles": ["skin", "fixed", "dye"],
+          "tris": 2916,
+          "dye": "#35373b"
+        },
+        "swat": {
+          "roles": ["dye", "fixed", "skin"],
+          "tris": 3106,
+          "dye": "#37393b"
+        },
+        "worker": {
+          "roles": ["skin", "dye", "fixed"],
+          "tris": 3018,
+          "dye": "#766c41"
+        }
+      },
+      "feet": {
+        "adventurer": {
+          "roles": ["dye", "fixed"],
+          "tris": 480,
+          "dye": "#292929"
+        },
+        "beach": {
+          "roles": ["dye", "skin"],
+          "tris": 682,
+          "dye": "#52363a"
+        },
+        "casual2": {
+          "roles": ["dye", "fixed"],
+          "tris": 552,
+          "dye": "#52363a"
+        },
+        "casual": {
+          "roles": ["dye", "fixed"],
+          "tris": 512,
+          "dye": "#35303c"
+        },
+        "farmer": {
+          "roles": ["dye", "fixed"],
+          "tris": 384,
+          "dye": "#4d473b"
+        },
+        "king": {
+          "roles": ["dye"],
+          "tris": 624,
+          "dye": "#414241"
+        },
+        "punk": {
+          "roles": ["skin", "dye"],
+          "tris": 552,
+          "dye": "#171717"
+        },
+        "spacesuit": {
+          "roles": ["fixed", "dye"],
+          "tris": 576,
+          "dye": "#6b5445"
+        },
+        "suit": {
+          "roles": ["dye"],
+          "tris": 528,
+          "dye": "#171717"
+        },
+        "swat": {
+          "roles": ["dye"],
+          "tris": 560,
+          "dye": "#201f1e"
+        },
+        "worker": {
+          "roles": ["dye", "fixed"],
+          "tris": 464,
+          "dye": "#292929"
+        }
+      },
+      "hair": {
+        "adventurer": {
+          "roles": ["hair"],
+          "tris": 3124,
+          "colour": "#30271f"
+        },
+        "beach": {
+          "roles": ["hair"],
+          "tris": 1632,
+          "colour": "#30271f"
+        },
+        "casual2": {
+          "roles": ["hair"],
+          "tris": 1188,
+          "colour": "#30271f"
+        },
+        "casual": {
+          "roles": ["hair"],
+          "tris": 1404,
+          "colour": "#30271f"
+        },
+        "king": {
+          "roles": ["hair"],
+          "tris": 2364,
+          "colour": "#7f7f7f"
+        },
+        "punk": {
+          "roles": ["hair"],
+          "tris": 728,
+          "colour": "#52363a"
+        },
+        "suit": {
+          "roles": ["hair"],
+          "tris": 1960,
+          "colour": "#30271f"
+        }
+      },
+      "face": {
+        "adventurer": {
+          "roles": ["skin", "hair", "fixed"],
+          "tris": 496
+        },
+        "beach": {
+          "roles": ["fixed", "skin", "hair"],
+          "tris": 656
+        },
+        "casual2": {
+          "roles": ["skin", "hair", "fixed"],
+          "tris": 496
+        },
+        "casual": {
+          "roles": ["skin", "hair", "fixed"],
+          "tris": 484
+        },
+        "farmer": {
+          "roles": ["fixed", "skin", "hair"],
+          "tris": 496
+        },
+        "king": {
+          "roles": ["skin", "fixed"],
+          "tris": 472
+        },
+        "punk": {
+          "roles": ["fixed", "skin", "hair"],
+          "tris": 516
+        },
+        "suit": {
+          "roles": ["fixed", "skin", "hair"],
+          "tris": 496
+        },
+        "worker": {
+          "roles": ["skin", "hair", "fixed"],
+          "tris": 496
+        }
+      },
+      "legs": {
+        "adventurer": {
+          "roles": ["dye", "fixed"],
+          "tris": 822,
+          "dye": "#4d473b"
+        },
+        "beach": {
+          "roles": ["fixed", "skin", "dye"],
+          "tris": 830,
+          "dye": "#52363a"
+        },
+        "casual2": {
+          "roles": ["dye"],
+          "tris": 734,
+          "dye": "#282c2e"
+        },
+        "casual": {
+          "roles": ["dye", "skin"],
+          "tris": 758,
+          "dye": "#282c2e"
+        },
+        "farmer": {
+          "roles": ["dye"],
+          "tris": 918,
+          "dye": "#282c2e"
+        },
+        "king": {
+          "roles": ["fixed", "dye"],
+          "tris": 1822,
+          "dye": "#312d2a"
+        },
+        "punk": {
+          "roles": ["skin", "dye"],
+          "tris": 746,
+          "dye": "#282c2e"
+        },
+        "spacesuit": {
+          "roles": ["dye", "fixed"],
+          "tris": 1106,
+          "dye": "#313736"
+        },
+        "suit": {
+          "roles": ["dye"],
+          "tris": 734,
+          "dye": "#1a1c1e"
+        },
+        "swat": {
+          "roles": ["fixed", "dye"],
+          "tris": 1780,
+          "dye": "#37393b"
+        },
+        "worker": {
+          "roles": ["dye", "fixed"],
+          "tris": 822,
+          "dye": "#4d473b"
+        }
+      },
+      "back": {
+        "backpack": {
+          "roles": ["fixed"],
+          "tris": 1752
+        }
+      },
+      "hat": {
+        "farmer": {
+          "roles": ["dye", "fixed"],
+          "tris": 320,
+          "dye": "#66655c"
+        },
+        "horse": {
+          "roles": ["fixed"],
+          "tris": 752,
+          "full": true
+        },
+        "king": {
+          "roles": ["dye"],
+          "tris": 1056,
+          "dye": "#5f5542"
+        },
+        "spacesuit": {
+          "roles": ["fixed"],
+          "tris": 4854,
+          "full": true
+        },
+        "swat": {
+          "roles": ["fixed"],
+          "tris": 2308,
+          "full": true
+        },
+        "worker": {
+          "roles": ["dye"],
+          "tris": 320,
+          "dye": "#766c41"
+        }
+      },
+      "beard": {
+        "moustache": {
+          "roles": ["hair"],
+          "tris": 120
+        }
+      }
+    },
+    "clips": [
+      "Death",
+      "Gun_Shoot",
+      "HitRecieve",
+      "HitRecieve_2",
+      "Idle",
+      "Idle_Gun",
+      "Idle_Gun_Pointing",
+      "Idle_Gun_Shoot",
+      "Idle_Neutral",
+      "Idle_Sword",
+      "Interact",
+      "Kick_Left",
+      "Kick_Right",
+      "Punch_Left",
+      "Punch_Right",
+      "Roll",
+      "Run",
+      "Run_Back",
+      "Run_Left",
+      "Run_Right",
+      "Run_Shoot",
+      "Sword_Slash",
+      "Walk",
+      "Wave"
+    ],
+    "bones": {
+      "Root": [0.0, 0.0, 0.072],
+      "Body": [0.0, 0.865, 0.027],
+      "Hips": [-0.0, 0.894, 0.06],
+      "Abdomen": [-0.0, 0.999, 0.045],
+      "Torso": [-0.0, 1.161, 0.038],
+      "Chest": [-0.0, 1.377, 0.041],
+      "Neck": [-0.0, 1.511, 0.043],
+      "Head": [-0.0, 1.587, 0.043],
+      "Shoulder.L": [0.098, 1.395, 0.064],
+      "UpperArm.L": [0.153, 1.432, 0.06],
+      "LowerArm.L": [0.334, 1.432, 0.056],
+      "Wrist.L": [0.568, 1.432, 0.086],
+      "Index1.L": [0.596, 1.433, 0.087],
+      "Index2.L": [0.717, 1.432, 0.116],
+      "Index3.L": [0.749, 1.437, 0.119],
+      "Index4.L": [0.778, 1.441, 0.12],
+      "Middle1.L": [0.596, 1.433, 0.087],
+      "Middle2.L": [0.719, 1.442, 0.089],
+      "Middle3.L": [0.76, 1.446, 0.088],
+      "Middle4.L": [0.8, 1.448, 0.089],
+      "Ring1.L": [0.596, 1.433, 0.087],
+      "Ring2.L": [0.716, 1.437, 0.061],
+      "Ring3.L": [0.749, 1.44, 0.056],
+      "Ring4.L": [0.782, 1.444, 0.052],
+      "Pinky1.L": [0.596, 1.433, 0.087],
+      "Pinky2.L": [0.705, 1.437, 0.039],
+      "Pinky3.L": [0.731, 1.44, 0.032],
+      "Pinky4.L": [0.757, 1.443, 0.024],
+      "Thumb1.L": [0.596, 1.433, 0.087],
+      "Thumb2.L": [0.648, 1.409, 0.146],
+      "Thumb3.L": [0.672, 1.403, 0.166],
+      "Shoulder.R": [-0.098, 1.395, 0.064],
+      "UpperArm.R": [-0.153, 1.432, 0.06],
+      "LowerArm.R": [-0.334, 1.432, 0.056],
+      "Wrist.R": [-0.568, 1.432, 0.086],
+      "Index1.R": [-0.596, 1.433, 0.087],
+      "Index2.R": [-0.717, 1.432, 0.116],
+      "Index3.R": [-0.749, 1.437, 0.119],
+      "Index4.R": [-0.778, 1.441, 0.12],
+      "Middle1.R": [-0.596, 1.433, 0.087],
+      "Middle2.R": [-0.719, 1.442, 0.089],
+      "Middle3.R": [-0.76, 1.446, 0.088],
+      "Middle4.R": [-0.8, 1.448, 0.089],
+      "Ring1.R": [-0.596, 1.433, 0.087],
+      "Ring2.R": [-0.716, 1.437, 0.061],
+      "Ring3.R": [-0.749, 1.44, 0.056],
+      "Ring4.R": [-0.782, 1.444, 0.052],
+      "Pinky1.R": [-0.596, 1.433, 0.087],
+      "Pinky2.R": [-0.705, 1.437, 0.039],
+      "Pinky3.R": [-0.731, 1.44, 0.032],
+      "Pinky4.R": [-0.757, 1.443, 0.024],
+      "Thumb1.R": [-0.596, 1.433, 0.087],
+      "Thumb2.R": [-0.648, 1.409, 0.146],
+      "Thumb3.R": [-0.672, 1.403, 0.166],
+      "UpperLeg.L": [0.121, 0.964, 0.045],
+      "LowerLeg.L": [0.121, 0.533, 0.087],
+      "UpperLeg.R": [-0.121, 0.964, 0.045],
+      "LowerLeg.R": [-0.121, 0.533, 0.087],
+      "Foot.L": [0.121, 0.023, 0.062],
+      "PT.L": [0.121, 0.467, 0.758],
+      "Foot.R": [-0.121, 0.023, 0.062],
+      "PT.R": [-0.121, 0.467, 0.758]
+    },
+    "file": "people/man.glb",
+    "source": "Ultimate Modular Men- Feb 2022 (Quaternius, CC0)"
+  },
+  "woman": {
+    "pieces": {
+      "top": {
+        "adventurer": {
+          "roles": ["fixed", "skin", "dye"],
+          "tris": 4066,
+          "dye": "#767676"
+        },
+        "casual": {
+          "roles": ["skin", "dye"],
+          "tris": 2654,
+          "dye": "#767676"
+        },
+        "formal": {
+          "roles": ["fixed", "dye", "skin"],
+          "tris": 2594,
+          "dye": "#394438"
+        },
+        "medieval": {
+          "roles": ["fixed", "dye", "skin"],
+          "tris": 3214,
+          "dye": "#30271f"
+        },
+        "punk": {
+          "roles": ["fixed", "skin", "dye"],
+          "tris": 3118,
+          "dye": "#442b43"
+        },
+        "scifi": {
+          "roles": ["fixed", "dye", "skin"],
+          "tris": 3238,
+          "dye": "#201f1e"
+        },
+        "soldier": {
+          "roles": ["skin", "dye", "fixed"],
+          "tris": 2708,
+          "dye": "#201f1e"
+        },
+        "suit": {
+          "roles": ["skin", "dye", "fixed"],
+          "tris": 2738,
+          "dye": "#201f1e"
+        },
+        "witch": {
+          "roles": ["dye", "fixed", "skin"],
+          "tris": 2782,
+          "dye": "#3c382e"
+        },
+        "worker": {
+          "roles": ["fixed", "skin", "dye"],
+          "tris": 2610,
+          "dye": "#7a5e4a"
+        }
+      },
+      "feet": {
+        "adventurer": {
+          "roles": ["fixed", "dye"],
+          "tris": 772,
+          "dye": "#4d473b"
+        },
+        "casual": {
+          "roles": ["skin", "dye"],
+          "tris": 538,
+          "dye": "#292929"
+        },
+        "formal": {
+          "roles": ["dye", "skin"],
+          "tris": 490,
+          "dye": "#442d26"
+        },
+        "medieval": {
+          "roles": ["fixed", "dye"],
+          "tris": 570,
+          "dye": "#30271f"
+        },
+        "punk": {
+          "roles": ["fixed", "dye"],
+          "tris": 720,
+          "dye": "#201f1e"
+        },
+        "scifi": {
+          "roles": ["fixed", "dye"],
+          "tris": 634,
+          "dye": "#201f1e"
+        },
+        "soldier": {
+          "roles": ["fixed", "dye"],
+          "tris": 1036,
+          "dye": "#292929"
+        },
+        "suit": {
+          "roles": ["skin", "dye"],
+          "tris": 522,
+          "dye": "#201f1e"
+        },
+        "witch": {
+          "roles": ["dye"],
+          "tris": 592,
+          "dye": "#3c382e"
+        },
+        "worker": {
+          "roles": ["skin", "dye"],
+          "tris": 522,
+          "dye": "#201f1e"
+        }
+      },
+      "face": {
+        "adventurer": {
+          "roles": ["fixed", "skin"],
+          "tris": 360
+        },
+        "casual": {
+          "roles": ["fixed", "skin"],
+          "tris": 358
+        },
+        "formal": {
+          "roles": ["fixed", "skin"],
+          "tris": 454
+        },
+        "medieval": {
+          "roles": ["skin", "fixed"],
+          "tris": 366
+        },
+        "punk": {
+          "roles": ["fixed", "skin"],
+          "tris": 402
+        },
+        "scifi": {
+          "roles": ["fixed", "skin"],
+          "tris": 382
+        },
+        "soldier": {
+          "roles": ["fixed", "skin"],
+          "tris": 358
+        },
+        "suit": {
+          "roles": ["fixed", "skin"],
+          "tris": 358
+        },
+        "witch": {
+          "roles": ["fixed", "skin"],
+          "tris": 358
+        },
+        "worker": {
+          "roles": ["skin", "fixed"],
+          "tris": 318
+        }
+      },
+      "hair": {
+        "adventurer": {
+          "roles": ["hair"],
+          "tris": 286,
+          "colour": "#282521"
+        },
+        "casual": {
+          "roles": ["hair"],
+          "tris": 2168,
+          "colour": "#5c5445"
+        },
+        "formal": {
+          "roles": ["hair"],
+          "tris": 2088,
+          "colour": "#442d26"
+        },
+        "medieval": {
+          "roles": ["hair"],
+          "tris": 552,
+          "colour": "#30271f"
+        },
+        "punk": {
+          "roles": ["hair"],
+          "tris": 984,
+          "colour": "#442b43"
+        },
+        "scifi": {
+          "roles": ["hair"],
+          "tris": 2036,
+          "colour": "#1a1a1a"
+        },
+        "soldier": {
+          "roles": ["hair"],
+          "tris": 2490,
+          "colour": "#282521"
+        },
+        "suit": {
+          "roles": ["hair"],
+          "tris": 2168,
+          "colour": "#5c5445"
+        },
+        "witch": {
+          "roles": ["hair"],
+          "tris": 2316,
+          "colour": "#1a1a1a"
+        },
+        "worker": {
+          "roles": ["hair"],
+          "tris": 1510,
+          "colour": "#30271f"
+        }
+      },
+      "legs": {
+        "adventurer": {
+          "roles": ["fixed", "skin", "dye"],
+          "tris": 1328,
+          "dye": "#4d473b"
+        },
+        "casual": {
+          "roles": ["dye"],
+          "tris": 706,
+          "dye": "#685446"
+        },
+        "formal": {
+          "roles": ["dye", "skin"],
+          "tris": 482,
+          "dye": "#394438"
+        },
+        "medieval": {
+          "roles": ["dye"],
+          "tris": 598,
+          "dye": "#201f1e"
+        },
+        "punk": {
+          "roles": ["skin", "dye"],
+          "tris": 732,
+          "dye": "#201f1e"
+        },
+        "scifi": {
+          "roles": ["fixed", "dye"],
+          "tris": 544,
+          "dye": "#201f1e"
+        },
+        "soldier": {
+          "roles": ["dye", "fixed"],
+          "tris": 1308,
+          "dye": "#292929"
+        },
+        "suit": {
+          "roles": ["dye"],
+          "tris": 696,
+          "dye": "#201f1e"
+        },
+        "witch": {
+          "roles": ["dye", "fixed"],
+          "tris": 552,
+          "dye": "#372a44"
+        },
+        "worker": {
+          "roles": ["fixed", "dye"],
+          "tris": 832,
+          "dye": "#4d473b"
+        }
+      },
+      "hat": {
+        "medieval": {
+          "roles": ["dye", "fixed"],
+          "tris": 1104,
+          "dye": "#201f1e"
+        },
+        "scifi": {
+          "roles": ["dye", "fixed"],
+          "tris": 164,
+          "dye": "#201f1e"
+        },
+        "witch": {
+          "roles": ["dye", "fixed"],
+          "tris": 272,
+          "dye": "#372a44"
+        },
+        "worker": {
+          "roles": ["dye"],
+          "tris": 320,
+          "dye": "#766c41"
+        }
+      }
+    },
+    "clips": [
+      "Death",
+      "Gun_Shoot",
+      "HitRecieve",
+      "HitRecieve_2",
+      "Idle",
+      "Idle_Gun",
+      "Idle_Gun_Pointing",
+      "Idle_Gun_Shoot",
+      "Idle_Neutral",
+      "Idle_Sword",
+      "Interact",
+      "Kick_Left",
+      "Kick_Right",
+      "Punch_Left",
+      "Punch_Right",
+      "Roll",
+      "Run",
+      "Run_Back",
+      "Run_Left",
+      "Run_Right",
+      "Run_Shoot",
+      "Sword_Slash",
+      "Walk",
+      "Wave"
+    ],
+    "bones": {
+      "Root": [0.0, 0.0, 0.072],
+      "Body": [0.0, 0.974, 0.068],
+      "Hips": [-0.0, 1.002, 0.078],
+      "Abdomen": [-0.0, 1.107, 0.063],
+      "Torso": [-0.0, 1.247, 0.038],
+      "Chest": [-0.0, 1.377, 0.041],
+      "Neck": [-0.0, 1.511, 0.043],
+      "Head": [-0.0, 1.587, 0.043],
+      "Shoulder.L": [0.063, 1.41, 0.064],
+      "UpperArm.L": [0.117, 1.443, 0.06],
+      "LowerArm.L": [0.334, 1.443, 0.056],
+      "Wrist.L": [0.567, 1.444, 0.092],
+      "Index1.L": [0.595, 1.445, 0.093],
+      "Index2.L": [0.712, 1.435, 0.121],
+      "Index3.L": [0.743, 1.44, 0.124],
+      "Index4.L": [0.772, 1.444, 0.125],
+      "Middle1.L": [0.595, 1.445, 0.093],
+      "Middle2.L": [0.714, 1.445, 0.094],
+      "Middle3.L": [0.753, 1.448, 0.094],
+      "Middle4.L": [0.792, 1.451, 0.094],
+      "Ring1.L": [0.595, 1.445, 0.093],
+      "Ring2.L": [0.711, 1.44, 0.068],
+      "Ring3.L": [0.743, 1.443, 0.063],
+      "Ring4.L": [0.775, 1.447, 0.059],
+      "Pinky1.L": [0.595, 1.445, 0.093],
+      "Pinky2.L": [0.701, 1.44, 0.047],
+      "Pinky3.L": [0.725, 1.442, 0.04],
+      "Pinky4.L": [0.751, 1.446, 0.032],
+      "Thumb1.L": [0.595, 1.445, 0.093],
+      "Thumb2.L": [0.645, 1.413, 0.15],
+      "Thumb3.L": [0.669, 1.407, 0.17],
+      "Shoulder.R": [-0.063, 1.41, 0.064],
+      "UpperArm.R": [-0.117, 1.443, 0.06],
+      "LowerArm.R": [-0.334, 1.443, 0.056],
+      "Wrist.R": [-0.567, 1.444, 0.092],
+      "Index1.R": [-0.595, 1.445, 0.093],
+      "Index2.R": [-0.712, 1.435, 0.121],
+      "Index3.R": [-0.743, 1.44, 0.124],
+      "Index4.R": [-0.772, 1.444, 0.125],
+      "Middle1.R": [-0.595, 1.445, 0.093],
+      "Middle2.R": [-0.714, 1.445, 0.094],
+      "Middle3.R": [-0.753, 1.448, 0.094],
+      "Middle4.R": [-0.792, 1.451, 0.094],
+      "Ring1.R": [-0.595, 1.445, 0.093],
+      "Ring2.R": [-0.711, 1.44, 0.068],
+      "Ring3.R": [-0.743, 1.443, 0.063],
+      "Ring4.R": [-0.775, 1.447, 0.059],
+      "Pinky1.R": [-0.595, 1.445, 0.093],
+      "Pinky2.R": [-0.701, 1.44, 0.047],
+      "Pinky3.R": [-0.725, 1.442, 0.04],
+      "Pinky4.R": [-0.751, 1.446, 0.032],
+      "Thumb1.R": [-0.595, 1.445, 0.093],
+      "Thumb2.R": [-0.645, 1.413, 0.15],
+      "Thumb3.R": [-0.669, 1.407, 0.17],
+      "UpperLeg.L": [0.097, 1.037, 0.045],
+      "LowerLeg.L": [0.097, 0.557, 0.087],
+      "UpperLeg.R": [-0.097, 1.037, 0.045],
+      "LowerLeg.R": [-0.097, 0.557, 0.087],
+      "Foot.L": [0.097, 0.023, 0.062],
+      "PT.L": [0.097, 0.491, 0.758],
+      "Foot.R": [-0.097, 0.023, 0.062],
+      "PT.R": [-0.097, 0.491, 0.758]
+    },
+    "file": "people/woman.glb",
+    "source": "Ultimate Modular Women - April 2022 (Quaternius, CC0)"
+  }
+}

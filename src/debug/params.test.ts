@@ -12,6 +12,7 @@ describe('parseParams', () => {
       tool: null,
       seedGiven: false,
       title: null,
+      god: false,
       debug: false,
       nofog: false,
       perf: null,
@@ -34,6 +35,7 @@ describe('parseParams', () => {
       tool: null,
       seedGiven: true,
       title: null,
+      god: false,
     });
   });
   it('clamps time and ignores junk', () => {

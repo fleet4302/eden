@@ -63,6 +63,7 @@ const fragmentShader = /* glsl */ `
   uniform vec3 uSunDir;
   uniform float uTime;
   uniform float uFoamWidth;
+  uniform float uCalm;
   uniform float uAbsorbShallow;
   uniform float uAbsorbDeep;
   uniform float uClarity;
@@ -144,6 +145,17 @@ const fragmentShader = /* glsl */ `
     float ribbon = sin(band * 9.0 - uTime * 1.3 + breakup * 5.0);
     float foam = step(band, 0.38) + step(band, 1.0) * step(0.38, band) * step(0.15, ribbon) * step(0.35, breakup);
     foam = clamp(foam, 0.0, 1.0) * step(0.0005, sceneZ - fragZ);
+    // Rollers (coast pass): lines of white water that run in over the shallows of the sea, in
+    // sets that come and go. Depth is the phase, so a line keeps to a depth contour and moves
+    // up the beach as time passes; round steep rock the same lines close up into a wash.
+    float atSea = (1.0 - smoothstep(0.5, 1.2, abs(vWorldPos.y))) * step(length(vFlow), 0.01);
+    float sets = 0.5 + 0.5 * sin(uTime * 0.21 + vnoise(vWorldPos.xz * 0.018) * 6.283);
+    float crest = sin(depth * 4.4 + uTime * 1.1 + vnoise(vWorldPos.xz * 0.07) * 2.6);
+    float rollZone = smoothstep(0.3, 0.7, depth) * (1.0 - smoothstep(1.8, 2.8, depth));
+    float roller = step(0.972 - 0.03 * sets, crest) * rollZone * step(0.28, breakup + 0.3 * sets) * atSea;
+    roller *= step(0.0005, sceneZ - fragZ) * (1.0 - smoothstep(70.0, 130.0, camD));
+    // Marsh water is still: no rollers, and only a thin scum at the edge.
+    foam = max(foam * (1.0 - 0.85 * uCalm), roller * (1.0 - uCalm));
     vec3 foamCol = uFoam + lamp * 0.6;
     col = mix(col, foamCol, foam);
 
@@ -223,6 +235,8 @@ export class Water {
       uFoam: { value: new Color() },
       uWaveScale: { value: WATER_LOOK.waveScale },
       uFoamWidth: { value: WATER_LOOK.foamWidth },
+      // 1 where the water is a marsh pool, not the sea: no rollers.
+      uCalm: { value: 0 },
       uAbsorbShallow: { value: WATER_LOOK.absorbShallow },
       uAbsorbDeep: { value: WATER_LOOK.absorbDeep },
       uClarity: { value: WATER_LOOK.clarity },

@@ -33,6 +33,8 @@ export interface BedLevels {
   wind: number;
   sea: number;
   night: number;
+  /** Rain on everything (M14). */
+  rain?: number;
 }
 
 /** How loud each ambience bed should be (0..1) where the listener stands. */

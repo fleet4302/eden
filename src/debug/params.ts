@@ -20,6 +20,8 @@ export interface UrlParams {
   seedGiven: boolean;
   /** Force the title screen on (1) or off (0); null = shown unless a seed is given. */
   title: boolean | null;
+  /** No hunger, cold, drowning or fall damage (tests of other things). */
+  god: boolean;
 }
 
 function num(v: string | null): number | null {
@@ -50,5 +52,6 @@ export function parseParams(search: string): UrlParams {
     tool: p.get('tool'),
     seedGiven: num(p.get('seed')) !== null,
     title: bool(p.get('title')),
+    god: bool(p.get('god')) ?? false,
   };
 }

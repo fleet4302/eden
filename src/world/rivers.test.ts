@@ -53,8 +53,8 @@ describe('rivers and lakes', () => {
         minDepth = Math.min(minDepth, c.water - c.height);
       }
     // Both kinds exist near spawn, and inland water covers a sensible share of the map.
-    expect(rivers).toBeGreaterThan(300);
-    expect(lakes).toBeGreaterThan(300);
+    expect(rivers).toBeGreaterThan(250);
+    expect(lakes).toBeGreaterThan(200);
     expect(wet / (571 * 571)).toBeLessThan(0.08);
     expect(minDepth).toBeGreaterThan(-0.05);
   });

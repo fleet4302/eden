@@ -30,6 +30,8 @@ export class Builder {
   group = 0;
   readonly variant: number[] = CATALOG.map(() => 0);
   turns = 0;
+  /** How much of the listed wood a build takes (a carpenter wastes less). */
+  thrift = 1;
   /** The piece that would be placed now, and why it cannot be (null = it can). */
   ghost: Piece | null = null;
   reason: string | null = null;
@@ -75,6 +77,13 @@ export class Builder {
   }
 
   /** Can the pack pay for this? (Always, when building is free.) */
+  private thrifty(cost: [string, number]): [string, number] {
+    const wood = cost[0] === 'log' || cost[0] === 'plank' || cost[0] === 'stick';
+    return wood && this.thrift < 1
+      ? [cost[0], Math.max(1, Math.round(cost[1] * this.thrift))]
+      : cost;
+  }
+
   affords(cost: [string, number]): boolean {
     return this.short(cost) === null;
   }
@@ -171,11 +180,11 @@ export class Builder {
         const next = (p.tier ?? 1) + 1;
         if (isStation(p.kind) || next >= TIER_NAMES.length)
           this.reason = 'Cannot be upgraded further';
-        else this.reason = this.short(upgradeCost(p.kind, next));
+        else this.reason = this.short(this.thrifty(upgradeCost(p.kind, next)));
         this.upgradeTo = this.reason ? '' : TIER_NAMES[next]!;
         if (pressed && this.reason) this.note = this.reason;
         if (pressed && !this.reason) {
-          const cost = upgradeCost(p.kind, next);
+          const cost = this.thrifty(upgradeCost(p.kind, next));
           this.wallet?.take(cost[0], cost[1]);
           this.acted = true;
           this.store.retier(p, next);
@@ -194,7 +203,7 @@ export class Builder {
     p.born = this.store.clock;
     this.ghost = p;
     p.tier = isStation(p.kind) ? 1 : 0;
-    const cost = buildCost(p.kind);
+    const cost = this.thrifty(buildCost(p.kind));
     this.reason =
       (this.overlapsPlayer(p) ? 'You are standing there' : this.store.blocked(p)) ??
       this.short(cost);

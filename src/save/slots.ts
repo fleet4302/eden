@@ -1,3 +1,5 @@
+import { SAVE_VERSION } from './backend';
+
 /**
  * The three worlds the title screen keeps (feel pass C; user, 2026-12-10: "Three slots"). Each
  * slot is just a seed and a little bookkeeping; the world itself is saved under its seed as
@@ -5,6 +7,8 @@
  */
 export interface Slot {
   seed: number;
+  /** Which shape of world it was begun in (SAVE_VERSION). Older worlds are retired. */
+  world: number;
   /** When it was begun and last played (ms since 1970). */
   started: number;
   last: number;
@@ -37,9 +41,11 @@ export function parseTable(raw: string | null): SlotTable {
     if (!Array.isArray(t.slots)) return out;
     for (let i = 0; i < SLOT_COUNT; i++) {
       const s = t.slots[i] as Partial<Slot> | null | undefined;
-      if (s && num(s.seed))
+      // A slot from an older shape of world reads as empty: its lantern is simply unlit.
+      if (s && num(s.seed) && s.world === SAVE_VERSION)
         out.slots[i] = {
           seed: Math.trunc(s.seed),
+          world: SAVE_VERSION,
           started: num(s.started) ? s.started : 0,
           last: num(s.last) ? s.last : 0,
           played: num(s.played) ? Math.max(0, s.played) : 0,
@@ -74,7 +80,7 @@ export function adoptLegacy(t: SlotTable, seed: number, now: number): SlotTable 
   const free = t.slots.indexOf(null);
   if (free < 0) return t;
   const slots = t.slots.slice();
-  slots[free] = { seed, started: now, last: now, played: 0 };
+  slots[free] = { seed, world: SAVE_VERSION, started: now, last: now, played: 0 };
   return { v: 1, slots, last: t.last < 0 ? free : t.last };
 }
 
@@ -88,7 +94,7 @@ export function newSeed(t: SlotTable, rand: () => number = Math.random): number 
 
 export function beginSlot(t: SlotTable, i: number, seed: number, now: number): SlotTable {
   const slots = t.slots.slice();
-  slots[i] = { seed, started: now, last: now, played: 0 };
+  slots[i] = { seed, world: SAVE_VERSION, started: now, last: now, played: 0 };
   return { v: 1, slots, last: i };
 }
 

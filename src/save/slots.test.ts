@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SAVE_VERSION } from './backend';
 import {
   adoptLegacy,
   beginSlot,
@@ -22,9 +23,17 @@ describe('world slots', () => {
   it('survives rubbish in storage', () => {
     expect(parseTable('not json')).toEqual(emptyTable());
     expect(parseTable('{"slots":7}')).toEqual(emptyTable());
-    const t = parseTable('{"slots":[{"seed":"x"},{"seed":42,"played":-5}],"last":0}');
+    const t = parseTable(
+      `{"slots":[{"seed":"x"},{"seed":42,"world":${SAVE_VERSION},"played":-5}],"last":0}`,
+    );
     expect(t.slots[0]).toBeNull();
-    expect(t.slots[1]).toEqual({ seed: 42, started: 0, last: 0, played: 0 });
+    expect(t.slots[1]).toEqual({
+      seed: 42,
+      world: SAVE_VERSION,
+      started: 0,
+      last: 0,
+      played: 0,
+    });
     expect(t.last).toBe(-1);
   });
   it('round-trips through storage', () => {
@@ -73,5 +82,17 @@ describe('world slots', () => {
     expect(playedText(12 * 60 + 5)).toBe('12 min');
     expect(playedText(2 * 3600)).toBe('2 h');
     expect(playedText(2 * 3600 + 10 * 60)).toBe('2 h 10 min');
+  });
+
+  it('a slot from an older shape of world reads as empty', () => {
+    const old = parseTable('{"slots":[{"seed":7,"started":1,"last":2,"played":300}],"last":0}');
+    expect(old.slots[0]).toBeNull();
+    expect(old.last).toBe(-1);
+    const stale = parseTable(
+      `{"slots":[{"seed":7,"world":${SAVE_VERSION - 1},"played":300}],"last":0}`,
+    );
+    expect(stale.slots[0]).toBeNull();
+    const now = beginSlot(emptyTable(), 1, 99, 5);
+    expect(parseTable(JSON.stringify(now)).slots[1]?.seed).toBe(99);
   });
 });

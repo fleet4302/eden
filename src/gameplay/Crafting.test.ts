@@ -1,3 +1,4 @@
+import { fishItem, SPECIES } from './Fishing';
 import { describe, expect, it } from 'vitest';
 import { ITEMS } from '../data/items';
 import { RECIPES, buildCost, upgradeCost } from '../data/recipes';
@@ -37,6 +38,20 @@ describe('recipes', () => {
       'driftwood',
       'log',
       'ore-copper',
+      // Foraged (M8.3).
+      'berries',
+      'root',
+      // Hunted (M12).
+      'meat',
+      'hide',
+      // From animals and foraging (animal pass).
+      'drumstick',
+      'egg',
+      'game-small',
+      'game-bird',
+      'flower',
+      // Caught, not made (M10).
+      ...SPECIES.map((f) => fishItem(f.id)),
     ]);
     for (let pass = 0; pass < 10; pass++)
       for (const r of RECIPES) if (r.needs.every(([i]) => have.has(i))) have.add(r.out[0]);
@@ -50,7 +65,7 @@ describe('Crafting', () => {
     const c = new Crafting(inv);
     expect(c.known().length).toBe(0);
     inv.add('fibre', 3);
-    expect(c.known().map((r) => r.id)).toEqual(['cord']);
+    expect(c.known().map((r) => r.id)).toEqual(['cord', 'bandage']);
     inv.add('stick', 2);
     inv.add('stone', 3);
     expect(c.known().some((r) => r.id === 'axe-stone')).toBe(false);
